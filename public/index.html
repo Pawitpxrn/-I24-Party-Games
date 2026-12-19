@@ -58,13 +58,10 @@
     <!-- HOST VIEW -->
     <section id="view-host" class="host-layout" hidden>
       <nav class="host-nav" aria-label="ควบคุมเกมของ Host">
-        <div class="mode-tabs" role="tablist" aria-label="โหมดเกมปาร์ตี้">
-          <button type="button" class="tab-btn" data-mode="lobby">Lobby &amp; QR</button>
-          <button type="button" class="tab-btn" data-mode="bingo">🎱 i24 Bingo</button>
-          <button type="button" class="tab-btn" data-mode="quiz">⚡ ทายคำกวนๆ</button>
-          <button type="button" class="tab-btn" data-mode="vote">⚖️ เสียงข้างมาก</button>
-          <button type="button" class="tab-btn" data-mode="bomb">💣 ระเบิดเวลา</button>
-          <button type="button" class="tab-btn" data-mode="race">🏁 วิ่งแข่งสัตว์</button>
+        <div class="mode-tabs" role="tablist" aria-label="ขั้นตอนของ Host">
+          <button type="button" class="tab-btn" data-host-step="select">🎮 เลือกเกม</button>
+          <button type="button" class="tab-btn" data-host-step="qr">📱 หน้า QR เข้าห้อง</button>
+          <button type="button" class="tab-btn" data-host-step="play">▶ หน้าเกม</button>
         </div>
         <div class="host-meta">
           <span class="pill-count">👥 <strong id="host-player-count">0</strong> คนออนไลน์</span>
@@ -82,7 +79,57 @@
         <span class="muted small-note">Projector + Mobile Sync</span>
       </div>
 
-      <!-- Host: Lobby -->
+      <!-- Host Step 1: Select Game (Before QR) -->
+      <section id="host-select" class="host-panel" hidden>
+        <article class="surface-card select-game-stage">
+          <div class="card-head">
+            <div>
+              <span class="mono-label">STEP 1 // HOST ONLY</span>
+              <h2>เลือกเกมที่จะเล่นรอบนี้ แล้วค่อยเปิด QR ให้เพื่อนสแกน</h2>
+            </div>
+            <span class="badge-soft">ยังไม่แสดง QR จนกว่าจะเลือกเกม</span>
+          </div>
+          <div class="lobby-cta xmas-cards-grid" style="margin-block-start: 1.25rem;">
+            <button type="button" class="cta-tile xmas-card card-yellow" id="start-bingo-from-lobby">
+              <span class="xmas-pin pin-red" aria-hidden="true"></span>
+              <div class="xmas-card-icon">🎱</div>
+              <strong>i24 Bingo</strong>
+              <span class="xmas-card-desc">สุ่มคำศัพท์ไอที 5×5</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+            <button type="button" class="cta-tile xmas-card card-blue" id="start-quiz-from-lobby">
+              <span class="xmas-pin pin-green" aria-hidden="true"></span>
+              <div class="xmas-card-icon">⚡</div>
+              <strong>ทายคำกวนๆ</strong>
+              <span class="xmas-card-desc">ตอบไวชิงคะแนน</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+            <button type="button" class="cta-tile xmas-card card-pink" id="start-vote-from-lobby">
+              <span class="xmas-pin pin-gold" aria-hidden="true"></span>
+              <div class="xmas-card-icon">⚖️</div>
+              <strong>เสียงข้างมาก</strong>
+              <span class="xmas-card-desc">ทายใจคนทั้งห้อง!</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+            <button type="button" class="cta-tile xmas-card card-green" id="start-bomb-from-lobby">
+              <span class="xmas-pin pin-red" aria-hidden="true"></span>
+              <div class="xmas-card-icon">💣</div>
+              <strong>ระเบิด Prod Bug</strong>
+              <span class="xmas-card-desc">โยนหนีให้ทันก่อนบึ้ม</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+            <button type="button" class="cta-tile xmas-card card-orange" id="start-race-from-lobby">
+              <span class="xmas-pin pin-green" aria-hidden="true"></span>
+              <div class="xmas-card-icon">🏁</div>
+              <strong>วิ่งแข่งสัตว์</strong>
+              <span class="xmas-card-desc">กดรัว + กันซีนเพื่อน!</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Host Step 2: QR Lobby (Only QR + Players, no other game names spoiled) -->
       <section id="host-lobby" class="host-panel" hidden>
         <div class="lobby-grid">
           <article class="surface-card qr-card">
@@ -103,7 +150,7 @@
               <div class="qr-frame">
                 <img id="host-qr-img" src="/api/qr" alt="QR Code สำหรับสแกนเข้าเล่นเกมบนมือถือ" width="220" height="220">
               </div>
-              <span class="mono-sub">สแกนเพื่อรับการ์ดบิงโก &amp; รีโมทตอบคำถาม</span>
+              <span class="mono-sub">สแกนเพื่อเข้าห้องเล่นเกมกับทีม i24</span>
             </div>
 
             <div class="join-url-box">
@@ -119,51 +166,17 @@
             <div class="card-head">
               <div class="card-head-left">
                 <h2>ผู้เล่นที่เข้าร่วมแล้ว</h2>
-                <span class="badge-soft">Waiting in Lobby</span>
+                <span class="badge-soft" id="host-selected-game-badge">พร้อมเริ่มเกม</span>
               </div>
             </div>
             <ul id="host-players-list" class="players-grid" aria-live="polite"></ul>
             <footer class="lobby-footer">
-              <div class="lobby-footer-head">
-                <span>เลือกโหมดเพื่อเริ่มเกมทันที</span>
-                <span class="mono-label">พร้อมซิงค์ทุกเครื่อง</span>
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-launch-selected-btn">🚀 เริ่มเกมเลย!</button>
               </div>
-              <div class="lobby-cta xmas-cards-grid">
-                <button type="button" class="cta-tile xmas-card card-yellow" id="start-bingo-from-lobby">
-                  <span class="xmas-pin pin-red" aria-hidden="true"></span>
-                  <div class="xmas-card-icon">🎱</div>
-                  <strong>i24 Bingo</strong>
-                  <span class="xmas-card-desc">สุ่มคำศัพท์ไอที 5×5</span>
-                  <span class="xmas-pill-btn">เริ่มเล่น Bingo</span>
-                </button>
-                <button type="button" class="cta-tile xmas-card card-blue" id="start-quiz-from-lobby">
-                  <span class="xmas-pin pin-green" aria-hidden="true"></span>
-                  <div class="xmas-card-icon">⚡</div>
-                  <strong>ทายคำกวนๆ</strong>
-                  <span class="xmas-card-desc">ตอบไวชิงคะแนน</span>
-                  <span class="xmas-pill-btn">เปิดควิซสด</span>
-                </button>
-                <button type="button" class="cta-tile xmas-card card-pink" id="start-vote-from-lobby">
-                  <span class="xmas-pin pin-gold" aria-hidden="true"></span>
-                  <div class="xmas-card-icon">⚖️</div>
-                  <strong>เสียงข้างมาก</strong>
-                  <span class="xmas-card-desc">ทายใจคนทั้งห้อง!</span>
-                  <span class="xmas-pill-btn">เปิดเสียงข้างมาก</span>
-                </button>
-                <button type="button" class="cta-tile xmas-card card-green" id="start-bomb-from-lobby">
-                  <span class="xmas-pin pin-red" aria-hidden="true"></span>
-                  <div class="xmas-card-icon">💣</div>
-                  <strong>ระเบิด Prod Bug</strong>
-                  <span class="xmas-card-desc">โยนหนีให้ทันก่อนบึ้ม</span>
-                  <span class="xmas-pill-btn">ปล่อยระเบิด</span>
-                </button>
-                <button type="button" class="cta-tile xmas-card card-orange" id="start-race-from-lobby">
-                  <span class="xmas-pin pin-green" aria-hidden="true"></span>
-                  <div class="xmas-card-icon">🏁</div>
-                  <strong>วิ่งแข่งสัตว์</strong>
-                  <span class="xmas-card-desc">กดรัว + กันซีนเพื่อน!</span>
-                  <span class="xmas-pill-btn">เปิดแข่งวิ่งสัตว์</span>
-                </button>
+              <div class="action-utility-group">
+                <span class="mono-label">พร้อมซิงค์ทุกเครื่อง</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-back-select-btn">← เปลี่ยนเกม</button>
               </div>
             </footer>
           </article>

@@ -5,6 +5,16 @@
   let playerState = null;
   let selectedAvatar = '🎅';
   let prevWinnerCount = 0;
+  let hostStep = 'select'; // 'select' | 'qr' | 'play'
+  let selectedGameMode = 'bingo';
+
+  const GAME_LABELS = {
+    bingo: '🎱 i24 Bingo',
+    quiz: '⚡ ทายคำกวนๆ',
+    vote: '⚖️ เสียงข้างมาก',
+    bomb: '💣 ระเบิด Prod Bug',
+    race: '🏁 วิ่งแข่งสัตว์'
+  };
 
   const $ = (id) => document.getElementById(id);
 
@@ -108,16 +118,27 @@
     const mode = serverState.mode;
     $('host-player-count').textContent = String(serverState.players.length);
 
+    if (mode !== 'lobby') {
+      hostStep = 'play';
+    } else if (hostStep === 'play') {
+      hostStep = 'select';
+    }
+
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.mode === mode);
+      btn.classList.toggle('is-active', btn.dataset.hostStep === hostStep);
     });
 
-    $('host-lobby').hidden = mode !== 'lobby';
-    $('host-bingo').hidden = mode !== 'bingo';
-    $('host-quiz').hidden = mode !== 'quiz';
-    $('host-vote').hidden = mode !== 'vote';
-    $('host-bomb').hidden = mode !== 'bomb';
-    $('host-race').hidden = mode !== 'race';
+    $('host-select').hidden = hostStep !== 'select';
+    $('host-lobby').hidden = hostStep !== 'qr';
+    $('host-bingo').hidden = hostStep !== 'play' || mode !== 'bingo';
+    $('host-quiz').hidden = hostStep !== 'play' || mode !== 'quiz';
+    $('host-vote').hidden = hostStep !== 'play' || mode !== 'vote';
+    $('host-bomb').hidden = hostStep !== 'play' || mode !== 'bomb';
+    $('host-race').hidden = hostStep !== 'play' || mode !== 'race';
+
+    const selectedLabel = GAME_LABELS[selectedGameMode] || 'เกมปาร์ตี้';
+    $('host-selected-game-badge').textContent = `เกมที่เลือก: ${selectedLabel}`;
+    $('host-launch-selected-btn').textContent = `🚀 เริ่มเกม ${selectedLabel} เลย!`;
 
     // Lobby players
     const playersUl = $('host-players-list');
@@ -725,26 +746,48 @@
   });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () =>
-      apiPost('/api/host/mode', { mode: btn.dataset.mode }).catch((err) => alert(err.message))
-    );
+    btn.addEventListener('click', () => {
+      const step = btn.dataset.hostStep;
+      if (step === 'select' || step === 'qr') {
+        hostStep = step;
+        if (serverState && serverState.mode !== 'lobby') {
+          apiPost('/api/host/mode', { mode: 'lobby' }).catch((err) => alert(err.message));
+        } else {
+          renderHost();
+        }
+      } else if (step === 'play') {
+        hostStep = 'play';
+        apiPost('/api/host/mode', { mode: selectedGameMode }).catch((err) => alert(err.message));
+      }
+    });
   });
 
-  $('start-bingo-from-lobby').addEventListener('click', () =>
-    apiPost('/api/host/mode', { mode: 'bingo' }).catch((err) => alert(err.message))
-  );
-  $('start-quiz-from-lobby').addEventListener('click', () =>
-    apiPost('/api/host/mode', { mode: 'quiz' }).catch((err) => alert(err.message))
-  );
-  $('start-vote-from-lobby').addEventListener('click', () =>
-    apiPost('/api/host/mode', { mode: 'vote' }).catch((err) => alert(err.message))
-  );
-  $('start-bomb-from-lobby').addEventListener('click', () =>
-    apiPost('/api/host/mode', { mode: 'bomb' }).catch((err) => alert(err.message))
-  );
-  $('start-race-from-lobby').addEventListener('click', () =>
-    apiPost('/api/host/mode', { mode: 'race' }).catch((err) => alert(err.message))
-  );
+  const selectGameForQr = (gameMode) => {
+    selectedGameMode = gameMode;
+    hostStep = 'qr';
+    loadJoinInfo();
+    if (serverState && serverState.mode !== 'lobby') {
+      apiPost('/api/host/mode', { mode: 'lobby' }).catch((err) => alert(err.message));
+    } else {
+      renderHost();
+    }
+  };
+
+  $('start-bingo-from-lobby').addEventListener('click', () => selectGameForQr('bingo'));
+  $('start-quiz-from-lobby').addEventListener('click', () => selectGameForQr('quiz'));
+  $('start-vote-from-lobby').addEventListener('click', () => selectGameForQr('vote'));
+  $('start-bomb-from-lobby').addEventListener('click', () => selectGameForQr('bomb'));
+  $('start-race-from-lobby').addEventListener('click', () => selectGameForQr('race'));
+
+  $('host-launch-selected-btn').addEventListener('click', () => {
+    hostStep = 'play';
+    apiPost('/api/host/mode', { mode: selectedGameMode }).catch((err) => alert(err.message));
+  });
+
+  $('host-back-select-btn').addEventListener('click', () => {
+    hostStep = 'select';
+    renderHost();
+  });
 
   $('host-race-start-btn').addEventListener('click', async () => {
     try {
