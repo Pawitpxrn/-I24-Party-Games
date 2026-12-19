@@ -357,7 +357,8 @@
         race.phase === 'racing' ? 'RACING!' : race.phase === 'finished' ? 'FINISHED 🏁' : 'READY';
       const track = $('host-race-track');
       track.innerHTML = '';
-      race.runners.forEach((runner) => {
+      const sortedRunners = [...race.runners].sort((a, b) => b.pos - a.pos);
+      sortedRunners.forEach((runner) => {
         const lane = document.createElement('div');
         lane.className = 'race-lane';
         const meta = document.createElement('div');
@@ -673,6 +674,7 @@
     $('view-landing').hidden = Boolean(role);
     $('view-host').hidden = role !== 'host';
     $('view-player').hidden = role !== 'player';
+    $('switch-role-btn').hidden = role !== 'host';
 
     if (role === 'host') {
       $('role-subtitle').textContent = 'โหมด Host (หน้าจอหลัก)';
