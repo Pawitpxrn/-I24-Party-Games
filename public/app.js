@@ -151,7 +151,7 @@
     } else {
       serverState.players.forEach((p, idx) => {
         const li = document.createElement('li');
-        li.className = `player-chip ${idx === 0 ? 'is-featured' : ''}`;
+        li.className = 'player-chip';
         li.style.animationDelay = `${Math.min(idx * 45, 360)}ms`;
 
         const avatarSpan = document.createElement('span');
