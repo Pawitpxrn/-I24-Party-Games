@@ -167,32 +167,6 @@ const DEFAULT_QUIZ_QUESTIONS = [
     ],
     correctIndex: 1,
     explanation: 'ขาดกาแฟ = ระบบประมวลผลหยุดทำงาน (408 Request Timeout)! ☕'
-  },
-  {
-    id: 'q11',
-    category: 'สถานการณ์ชาวไอที',
-    prompt: 'เวลาโค้ดทำงานได้โดยไม่รู้สาเหตุ กฎเหล็กคือห้ามทำอะไร?',
-    choices: [
-      'A. ห้ามแตะ ห้ามแก้ ห้าม Refactor เด็ดขาด',
-      'B. ห้ามบอกหัวหน้า',
-      'C. ห้ามกด Save',
-      'D. ห้ามกินข้าว'
-    ],
-    correctIndex: 0,
-    explanation: 'If it works, DO NOT TOUCH IT! แปะ Comment ไว้ว่า // อย่าลบ เดี๋ยวพัง 🙏'
-  },
-  {
-    id: 'q12',
-    category: 'ทายคำจาก Emoji',
-    prompt: '🧠 💨 🔑\nอาการนี้เกิดขึ้นทุกเช้าวันจันทร์หลังวันหยุดยาวคือ?',
-    choices: [
-      'A. ลืมกุญแจออฟฟิศ',
-      'B. สมองโล่งพร้อมทำงาน',
-      'C. ลืม Password เข้าเครื่อง!',
-      'D. กุญแจรถหาย'
-    ],
-    correctIndex: 2,
-    explanation: 'หยุดยาวกลับมาทีไร นิ้วจำ Password ไม่ได้ทุกที ต้องกด Reset ใหม่วนไป 🔑'
   }
 ];
 

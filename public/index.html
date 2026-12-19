@@ -94,7 +94,7 @@
               <span class="xmas-pin pin-red" aria-hidden="true"></span>
               <div class="xmas-card-icon">🎱</div>
               <strong>i24 Bingo</strong>
-              <span class="xmas-card-desc">สุ่มคำศัพท์ไอที 5×5</span>
+              <span class="xmas-card-desc">สุ่มคำศัพท์ไอที 4×4</span>
               <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
             </button>
             <button type="button" class="cta-tile xmas-card card-blue" id="start-quiz-from-lobby">
@@ -221,7 +221,7 @@
             <div class="quiz-stage-head">
               <span class="category-badge" id="host-quiz-category">ทายคำกวนๆ ปั่นๆ</span>
               <span class="mono-tag" id="host-quiz-progress">ข้อ 0 / 0</span>
-              <span class="timer-pill" id="host-quiz-timer">⏱️ 20s</span>
+              <span class="timer-pill" id="host-quiz-timer">⏱️ 10s</span>
             </div>
 
             <div class="quiz-prompt-box">
@@ -313,32 +313,33 @@
         </div>
       </section>
 
-      <!-- Host: Animal Race -->
+      <!-- Host: Animal Race (Full-Screen Animated Christmas Stadium) -->
       <section id="host-race" class="host-panel" hidden>
-        <div class="bingo-host-grid">
-          <article class="surface-card">
-            <div class="card-head">
-              <h2>🏁 วิ่งแข่งสัตว์ปั่นๆ (Sabotage Race)</h2>
-              <span class="badge-lime" id="host-race-status-badge">READY</span>
-            </div>
-            <div id="host-race-track" class="race-track"></div>
-            <div id="host-race-podium" class="winners-banner" hidden></div>
-            <div class="action-zone">
-              <div class="action-primary-group">
-                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-race-start-btn">🏁 ปล่อยตัวนักวิ่ง!</button>
-              </div>
-              <div class="action-utility-group">
-                <span class="group-label">🥇 +500 • 🥈 +300 • 🥉 +150 pts</span>
-                <button type="button" class="btn btn-utility btn-sm" id="host-race-reset-btn">🔁 รีเซ็ตสนาม</button>
-              </div>
-            </div>
-          </article>
+        <article class="surface-card race-stadium-card">
+          <div class="race-stadium-top">
+            <span class="race-distance-pill" id="host-race-status-badge">🏁 พร้อมปล่อยตัว!</span>
+            <div class="race-overview-bar" id="host-race-overview"></div>
+          </div>
 
-          <article class="surface-card">
-            <h2>📢 เหตุการณ์ในสนาม</h2>
-            <ul id="host-race-feed" class="history-chips"></ul>
-          </article>
-        </div>
+          <div class="race-arena" id="host-race-arena">
+            <div class="race-scenery" aria-hidden="true">
+              <div class="race-clouds"></div>
+              <div class="race-hills"></div>
+            </div>
+            <div id="host-race-track" class="race-clay-track"></div>
+            <button type="button" class="race-go-circle" id="host-race-start-btn">ไป!</button>
+          </div>
+
+          <div id="host-race-podium" class="winners-banner" hidden></div>
+
+          <div class="race-bottom-bar">
+            <ul id="host-race-feed" class="history-chips" style="margin: 0; max-block-size: 68px;"></ul>
+            <div class="action-utility-group" style="border: 0; padding: 0; flex-shrink: 0;">
+              <span class="group-label">🥇 +500 • 🥈 +300 • 🥉 +150</span>
+              <button type="button" class="btn btn-utility btn-sm" id="host-race-reset-btn">🔁 รีเซ็ตสนาม</button>
+            </div>
+          </div>
+        </article>
       </section>
     </section>
 
@@ -386,8 +387,8 @@
 
         <!-- Player: Lobby -->
         <section id="player-lobby" class="surface-card center-card" hidden>
-          <h2>กำลังรอ Host เริ่มเกม... ⏳</h2>
-          <p class="muted">เตรียมนิ้วให้พร้อม ดูหน้าจอใหญ่เพื่อรอเริ่ม Bingo หรือทายคำกวนๆ ได้เลย</p>
+          <h2 id="p-lobby-title">กำลังรอ Host เริ่มเกม... ⏳</h2>
+          <p id="p-lobby-desc" class="muted">เตรียมนิ้วให้พร้อม ดูหน้าจอใหญ่เพื่อรอเริ่มเกมได้เลย</p>
         </section>
 
         <!-- Player: Bingo -->
@@ -397,10 +398,13 @@
             <strong id="p-bingo-current">รอ Host สุ่มคำ...</strong>
           </div>
 
-          <div id="p-bingo-grid" class="bingo-card-grid" role="grid" aria-label="กระดานบิงโก 5x5"></div>
+          <div class="bingo-board-wrap">
+            <div id="p-bingo-grid" class="bingo-card-grid" role="grid" aria-label="กระดานบิงโก 4x4"></div>
+            <svg id="p-bingo-lines-svg" class="bingo-strike-svg" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
 
           <button type="button" class="btn btn-bingo btn-lg" id="p-bingo-claim-btn" disabled>
-            🎉 ครบ 5 ช่องแล้ว กด BINGO!
+            🎉 ครบ 4 ช่องเรียงกันแล้ว กด BINGO!
           </button>
           <p class="feedback-text" id="p-bingo-feedback" aria-live="polite"></p>
         </section>
@@ -440,17 +444,25 @@
           <p id="p-bomb-feedback" class="feedback-text" aria-live="polite"></p>
         </section>
 
-        <!-- Player: Animal Race -->
+        <!-- Player: Animal Race (Shows ALL players racing together!) -->
         <section id="player-race" class="player-quiz-wrap" hidden>
-          <div class="surface-card">
-            <div class="quiz-stage-head">
-              <span class="category-badge">🏁 วิ่งแข่งสัตว์</span>
-              <span class="mono-tag" id="p-race-pos">0%</span>
+          <div class="surface-card" style="padding: 0.75rem;">
+            <div class="race-stadium-top" style="margin-block-end: 0.5rem;">
+              <div style="display: flex; justify-content: space-between; inline-size: 100%; align-items: center;">
+                <span class="category-badge">🏁 วิ่งแข่งสัตว์</span>
+                <span class="mono-tag" id="p-race-pos">0%</span>
+              </div>
+              <div class="race-overview-bar" id="p-race-overview"></div>
             </div>
-            <div class="race-mini-bar">
-              <div class="race-mini-fill" id="p-race-fill"></div>
+
+            <div class="race-arena" id="p-race-arena">
+              <div class="race-scenery" style="block-size: 62px;" aria-hidden="true">
+                <div class="race-clouds"></div>
+                <div class="race-hills"></div>
+              </div>
+              <div id="p-race-track" class="race-clay-track" style="min-block-size: 160px; max-block-size: 290px;"></div>
             </div>
-            <p id="p-race-state-text" class="muted small-note">รอ Host กดปล่อยตัว...</p>
+            <p id="p-race-state-text" class="muted small-note" style="margin-block-start: 0.5rem;">รอ Host กดปล่อยตัว...</p>
           </div>
 
           <button type="button" class="btn btn-run btn-lg btn-full" id="p-race-run-btn" disabled>
@@ -481,6 +493,15 @@
     </div>
 
     <div class="dialog-body">
+      <div class="stack-form" style="margin-block-end: 1rem;">
+        <label for="custom-game-select">เลือกเกมที่ต้องการตั้งค่า</label>
+        <select id="custom-game-select">
+          <option value="bingo">🎱 i24 Bingo (เพิ่มคำศัพท์)</option>
+          <option value="quiz">⚡ ทายคำกวนๆ (เพิ่มคำถาม 4 ตัวเลือก)</option>
+          <option value="vote">⚖️ เสียงข้างมาก (เพิ่มโจทย์ A vs B)</option>
+        </select>
+      </div>
+
       <form id="add-bingo-word-form" class="stack-form">
         <label for="new-bingo-word">เพิ่มคำใน i24 Bingo (เช่น ชื่อบอส, ชื่อโปรเจกต์)</label>
         <div class="inline-form">
@@ -489,9 +510,7 @@
         </div>
       </form>
 
-      <hr class="divider">
-
-      <form id="add-quiz-form" class="stack-form">
+      <form id="add-quiz-form" class="stack-form" hidden>
         <label for="new-quiz-prompt">เพิ่มคำถามทายคำกวนๆ</label>
         <textarea id="new-quiz-prompt" rows="2" maxlength="200" placeholder="พิมพ์คำถามหรืออีโมจิ..." required></textarea>
         <div class="choices-inputs">
@@ -508,7 +527,23 @@
           <option value="3">D</option>
         </select>
         <input id="new-quiz-explain" type="text" maxlength="160" placeholder="คำอธิบายฮาๆ ตอนเฉลย (ไม่บังคับ)">
-        <button type="submit" class="btn btn-secondary">เพิ่มคำถามเข้าเกม</button>
+        <div class="inline-form">
+          <button type="submit" class="btn btn-secondary">➕ เพิ่มคำถามเข้าเกม</button>
+          <button type="button" class="btn btn-utility" id="clear-quiz-questions-btn">🗑️ ล้างคำถามเดิมทั้งหมด</button>
+        </div>
+      </form>
+
+      <form id="add-vote-form" class="stack-form" hidden>
+        <label for="new-vote-prompt">เพิ่มโจทย์เกมเสียงข้างมาก (A vs B)</label>
+        <input id="new-vote-prompt" type="text" maxlength="200" placeholder="เช่น กาแฟร้านไหนดี?" required>
+        <div class="choices-inputs">
+          <input id="new-vote-a" type="text" maxlength="100" placeholder="ฝั่ง A" required>
+          <input id="new-vote-b" type="text" maxlength="100" placeholder="ฝั่ง B" required>
+        </div>
+        <div class="inline-form">
+          <button type="submit" class="btn btn-primary">➕ เพิ่มโจทย์เข้าเกม</button>
+          <button type="button" class="btn btn-utility" id="clear-vote-questions-btn">🗑️ ล้างโจทย์เดิมทั้งหมด</button>
+        </div>
       </form>
       <p id="custom-dialog-feedback" class="feedback-text" aria-live="polite"></p>
     </div>

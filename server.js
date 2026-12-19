@@ -45,45 +45,43 @@ function shuffle(arr) {
 }
 
 function generateBingoCard(words) {
-  const pool = words.length >= 24 ? words : [...words, ...DEFAULT_BINGO_WORDS];
+  const pool = words.length >= 16 ? words : [...words, ...DEFAULT_BINGO_WORDS];
   const uniquePool = [...new Set(pool)];
-  const picked = shuffle(uniquePool).slice(0, 24);
+  const picked = shuffle(uniquePool).slice(0, 16);
   const grid = [];
-  let idx = 0;
-  for (let i = 0; i < 25; i += 1) {
-    if (i === 12) {
-      grid.push(FREE_CENTER_TEXT);
-    } else {
-      grid.push(picked[idx] || `i24 Word #${idx + 1}`);
-      idx += 1;
-    }
+  for (let i = 0; i < 16; i += 1) {
+    grid.push(picked[i] || `i24 Word #${i + 1}`);
   }
   return grid;
 }
 
+const BINGO_LINES = [
+  // Rows
+  [0, 1, 2, 3],
+  [4, 5, 6, 7],
+  [8, 9, 10, 11],
+  [12, 13, 14, 15],
+  // Columns
+  [0, 4, 8, 12],
+  [1, 5, 9, 13],
+  [2, 6, 10, 14],
+  [3, 7, 11, 15],
+  // Diagonals
+  [0, 5, 10, 15],
+  [3, 6, 9, 12]
+];
+
+function getWinningLines(markedSet) {
+  return BINGO_LINES.filter((line) => line.every((idx) => markedSet.has(idx)));
+}
+
 function hasBingoLine(markedSet) {
-  const lines = [
-    // Rows
-    [0, 1, 2, 3, 4],
-    [5, 6, 7, 8, 9],
-    [10, 11, 12, 13, 14],
-    [15, 16, 17, 18, 19],
-    [20, 21, 22, 23, 24],
-    // Columns
-    [0, 5, 10, 15, 20],
-    [1, 6, 11, 16, 21],
-    [2, 7, 12, 17, 22],
-    [3, 8, 13, 18, 23],
-    [4, 9, 14, 19, 24],
-    // Diagonals
-    [0, 6, 12, 18, 24],
-    [4, 8, 12, 16, 20]
-  ];
-  return lines.some((line) => line.every((idx) => markedSet.has(idx)));
+  return getWinningLines(markedSet).length > 0;
 }
 
 const state = {
-  mode: 'lobby', // 'lobby' | 'bingo' | 'quiz'
+  mode: 'lobby', // 'lobby' | 'bingo' | 'quiz' | 'vote' | 'bomb' | 'race'
+  selectedGame: 'bingo',
   players: new Map(), // playerId -> { id, name, avatar, score, card, marked: Set<number>, bingoWon: boolean }
   bingo: {
     words: [...DEFAULT_BINGO_WORDS],
@@ -96,7 +94,7 @@ const state = {
     phase: 'idle', // 'idle' | 'question' | 'reveal' | 'finished'
     currentIndex: -1,
     questionStartedAt: 0,
-    durationSec: 20,
+    durationSec: 10,
     answers: new Map() // playerId -> { choiceIndex, answeredAt, points }
   },
   vote: {
@@ -176,6 +174,7 @@ function getPublicState() {
 
   return {
     mode: state.mode,
+    selectedGame: state.selectedGame,
     serverTime: Date.now(),
     players: playersList,
     bingo: {
@@ -246,6 +245,7 @@ function getPlayerPrivateState(playerId) {
     marked: Array.from(p.marked),
     bingoWon: p.bingoWon,
     hasBingoLine: hasBingoLine(p.marked),
+    winningLines: getWinningLines(p.marked),
     myAnswer,
     myVote: state.vote.votes.get(playerId) || null,
     myRace: myRace
@@ -271,6 +271,15 @@ function broadcastState() {
       sseClients.delete(res);
     }
   }
+}
+
+let raceBroadcastTimer = null;
+function scheduleRaceBroadcast() {
+  if (raceBroadcastTimer) return;
+  raceBroadcastTimer = setTimeout(() => {
+    raceBroadcastTimer = null;
+    broadcastState();
+  }, 100);
 }
 
 function sendJson(res, statusCode, data) {
@@ -413,7 +422,7 @@ const server = http.createServer(async (req, res) => {
         avatar: avatar.slice(0, 4),
         score: 0,
         card: generateBingoCard(state.bingo.words),
-        marked: new Set([12]), // Free center tile pre-marked
+        marked: new Set(),
         bingoWon: false
       };
       state.players.set(id, player);
@@ -426,15 +435,13 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const player = state.players.get(body.playerId);
       const index = Number(body.index);
-      if (!player || !Number.isInteger(index) || index < 0 || index > 24) {
+      if (!player || !Number.isInteger(index) || index < 0 || index > 15) {
         return sendJson(res, 400, { error: 'Invalid player or cell index' });
       }
-      if (index !== 12) {
-        if (player.marked.has(index)) {
-          player.marked.delete(index);
-        } else {
-          player.marked.add(index);
-        }
+      if (player.marked.has(index)) {
+        player.marked.delete(index);
+      } else {
+        player.marked.add(index);
       }
       return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
     }
@@ -447,17 +454,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { error: 'ไม่พบข้อมูลผู้เล่น' });
       }
       if (!hasBingoLine(player.marked)) {
-        return sendJson(res, 400, { error: 'ยังไม่ครบ 5 ช่องเรียงกัน (แนวนอน/แนวตั้ง/ทแยง) นะ!' });
+        return sendJson(res, 400, { error: 'ยังไม่ครบ 4 ช่องเรียงกัน (แนวนอน/แนวตั้ง/ทแยง) นะ!' });
       }
-      // Verify marked cells in at least one winning line were actually drawn (or center free tile)
       const drawnSet = new Set(state.bingo.drawnWords);
-      const lines = [
-        [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
-        [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
-        [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
-      ];
-      const validWin = lines.some((line) =>
-        line.every((idx) => player.marked.has(idx) && (idx === 12 || drawnSet.has(player.card[idx])))
+      const validWin = BINGO_LINES.some((line) =>
+        line.every((idx) => player.marked.has(idx) && drawnSet.has(player.card[idx]))
       );
       if (!validWin) {
         return sendJson(res, 400, { error: 'มีบางช่องที่ Host ยังไม่ได้สุ่มออกนะ อย่าแอบโกงสิ! 👀' });
@@ -493,6 +494,9 @@ const server = http.createServer(async (req, res) => {
 
       const elapsedMs = Math.max(0, Date.now() - state.quiz.questionStartedAt);
       const maxMs = state.quiz.durationSec * 1000;
+      if (elapsedMs > maxMs) {
+        return sendJson(res, 400, { error: 'หมดเวลาตอบข้อนี้แล้ว!' });
+      }
       const question = state.quiz.questions[state.quiz.currentIndex];
       const isCorrect = question && choiceIndex === question.correctIndex;
 
@@ -508,7 +512,15 @@ const server = http.createServer(async (req, res) => {
         points,
         isCorrect
       });
-      broadcastState();
+      if (state.race.phase === 'finished') {
+        if (raceBroadcastTimer) {
+          clearTimeout(raceBroadcastTimer);
+          raceBroadcastTimer = null;
+        }
+        broadcastState();
+      } else {
+        scheduleRaceBroadcast();
+      }
       return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
     }
 
@@ -524,7 +536,15 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'ยังไม่เปิดให้เลือกในรอบนี้' });
       }
       state.vote.votes.set(player.id, choice);
-      broadcastState();
+      if (state.race.phase === 'finished') {
+        if (raceBroadcastTimer) {
+          clearTimeout(raceBroadcastTimer);
+          raceBroadcastTimer = null;
+        }
+        broadcastState();
+      } else {
+        scheduleRaceBroadcast();
+      }
       return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
     }
 
@@ -626,8 +646,28 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      broadcastState();
+      if (state.race.phase === 'finished') {
+        if (raceBroadcastTimer) {
+          clearTimeout(raceBroadcastTimer);
+          raceBroadcastTimer = null;
+        }
+        broadcastState();
+      } else {
+        scheduleRaceBroadcast();
+      }
       return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+    }
+
+    // Host: select upcoming game (without starting it yet)
+    if (req.method === 'POST' && pathname === '/api/host/select-game') {
+      const body = await parseJsonBody(req);
+      if (!['bingo', 'quiz', 'vote', 'bomb', 'race'].includes(body.game)) {
+        return sendJson(res, 400, { error: 'Invalid game' });
+      }
+      state.selectedGame = body.game;
+      state.mode = 'lobby';
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
     }
 
     // Host: change mode
@@ -662,7 +702,7 @@ const server = http.createServer(async (req, res) => {
       state.bingo.winners = [];
       for (const player of state.players.values()) {
         player.card = generateBingoCard(state.bingo.words);
-        player.marked = new Set([12]);
+        player.marked = new Set();
         player.bingoWon = false;
       }
       broadcastState();
@@ -712,6 +752,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { state: getPublicState() });
     }
 
+    // Host: Quiz clear all questions (to build custom set)
+    if (req.method === 'POST' && pathname === '/api/host/quiz/clear') {
+      state.quiz.questions = [];
+      state.quiz.phase = 'idle';
+      state.quiz.currentIndex = -1;
+      state.quiz.answers.clear();
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
     // Host: Quiz add custom question
     if (req.method === 'POST' && pathname === '/api/host/quiz/question') {
       const body = await parseJsonBody(req);
@@ -731,6 +781,29 @@ const server = http.createServer(async (req, res) => {
         correctIndex,
         explanation: (typeof body.explanation === 'string' ? body.explanation.trim() : '') || 'ฮาๆ กันไปครับทีมงาน!'
       });
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Vote add custom question / clear
+    if (req.method === 'POST' && pathname === '/api/host/vote/question') {
+      const body = await parseJsonBody(req);
+      const prompt = (typeof body.prompt === 'string' ? body.prompt.trim() : '').slice(0, 200);
+      const optionA = (typeof body.optionA === 'string' ? body.optionA.trim() : '').slice(0, 100);
+      const optionB = (typeof body.optionB === 'string' ? body.optionB.trim() : '').slice(0, 100);
+      if (!prompt || !optionA || !optionB) {
+        return sendJson(res, 400, { error: 'กรุณากรอกคำถามและตัวเลือกฝั่ง A / B ให้ครบ' });
+      }
+      state.vote.prompts.push({ prompt, optionA, optionB });
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/vote/clear') {
+      state.vote.prompts = [];
+      state.vote.phase = 'idle';
+      state.vote.currentIndex = -1;
+      state.vote.votes.clear();
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
     }
@@ -858,12 +931,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { state: getPublicState() });
     }
 
-    // Host: Reset all scores
+    // Host: Reset entire room (clear players, scores, and all game states)
     if (req.method === 'POST' && pathname === '/api/host/reset-scores') {
-      for (const p of state.players.values()) {
-        p.score = 0;
-        p.bingoWon = false;
-      }
+      state.mode = 'lobby';
+      state.selectedGame = 'bingo';
+      state.players.clear();
+      state.bingo.drawnWords = [];
+      state.bingo.currentWord = null;
+      state.bingo.winners = [];
       state.quiz.phase = 'idle';
       state.quiz.currentIndex = -1;
       state.quiz.answers.clear();
@@ -878,6 +953,10 @@ const server = http.createServer(async (req, res) => {
       state.bomb.holderId = null;
       state.bomb.passLog = [];
       state.bomb.victim = null;
+      state.race.phase = 'idle';
+      state.race.progress.clear();
+      state.race.finishOrder = [];
+      state.race.feed = [];
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
     }

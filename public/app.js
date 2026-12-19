@@ -114,19 +114,21 @@
   }
 
   function renderHost() {
-    if (!serverState) return;
-    const mode = serverState.mode;
-    $('host-player-count').textContent = String(serverState.players.length);
-
-    if (mode !== 'lobby') {
-      hostStep = 'play';
-    } else if (hostStep === 'play') {
-      hostStep = 'select';
-    }
-
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.hostStep === hostStep);
     });
+
+    const mode = serverState ? serverState.mode : 'lobby';
+    if (serverState) {
+      if (mode !== 'lobby') {
+        hostStep = 'play';
+      } else if (hostStep === 'play') {
+        hostStep = 'select';
+      }
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.hostStep === hostStep);
+      });
+    }
 
     $('host-select').hidden = hostStep !== 'select';
     $('host-lobby').hidden = hostStep !== 'qr';
@@ -139,6 +141,9 @@
     const selectedLabel = GAME_LABELS[selectedGameMode] || 'เกมปาร์ตี้';
     $('host-selected-game-badge').textContent = `เกมที่เลือก: ${selectedLabel}`;
     $('host-launch-selected-btn').textContent = `🚀 เริ่มเกม ${selectedLabel} เลย!`;
+
+    if (!serverState) return;
+    $('host-player-count').textContent = String(serverState.players.length);
 
     // Lobby players
     const playersUl = $('host-players-list');
@@ -350,32 +355,59 @@
       }
     }
 
-    // Race host
+    // Race host (Animated Christmas Stadium)
     const race = serverState.race;
     if (race) {
+      const arena = $('host-race-arena');
+      arena.classList.toggle('is-racing', race.phase === 'racing');
+      $('host-race-start-btn').hidden = race.phase !== 'idle';
+
+      const maxPos = race.runners.reduce((m, r) => Math.max(m, r.pos), 0);
       $('host-race-status-badge').textContent =
-        race.phase === 'racing' ? 'RACING!' : race.phase === 'finished' ? 'FINISHED 🏁' : 'READY';
+        race.phase === 'racing'
+          ? `🏁 แข่งวิ่ง — เหลืออีก ${Math.max(0, 100 - maxPos)}%`
+          : race.phase === 'finished'
+            ? '🏆 เข้าเส้นชัยแล้ว!'
+            : '🏁 กดปุ่ม "ไป!" เพื่อปล่อยตัว!';
+
+      // Top overview bar
+      const overview = $('host-race-overview');
+      overview.innerHTML = '<span class="race-overview-flag" aria-hidden="true">🏁</span>';
+      race.runners.forEach((runner) => {
+        const dot = document.createElement('span');
+        dot.className = 'race-overview-dot';
+        dot.textContent = runner.avatar;
+        dot.style.insetInlineStart = `${Math.max(4, Math.min(93, runner.pos))}%`;
+        overview.appendChild(dot);
+      });
+
+      // Clay track lanes
       const track = $('host-race-track');
       track.innerHTML = '';
       const sortedRunners = [...race.runners].sort((a, b) => b.pos - a.pos);
       sortedRunners.forEach((runner) => {
         const lane = document.createElement('div');
-        lane.className = 'race-lane';
-        const meta = document.createElement('div');
-        meta.className = 'race-lane-meta';
-        const statusTag = runner.isStunned ? ' 🍌สะดุด!' : runner.isBoosted ? ' ☕x2!' : '';
-        meta.innerHTML = `<span>${runner.avatar} ${runner.name}${statusTag}</span><span>${runner.pos}%</span>`;
-        const barBg = document.createElement('div');
-        barBg.className = 'race-bar-bg';
-        const fill = document.createElement('div');
-        fill.className = 'race-bar-fill';
-        fill.style.inlineSize = `${runner.pos}%`;
-        const icon = document.createElement('span');
-        icon.className = 'race-runner-icon';
-        icon.textContent = runner.avatar;
-        icon.style.insetInlineStart = `${Math.max(4, Math.min(96, runner.pos))}%`;
-        barBg.append(fill, icon);
-        lane.append(meta, barBg);
+        lane.className = 'race-clay-lane';
+
+        const sprite = document.createElement('div');
+        sprite.className = `race-runner-sprite ${runner.isStunned ? 'is-stunned' : ''}`;
+        sprite.style.insetInlineStart = `${Math.max(11, Math.min(90, 11 + runner.pos * 0.79))}%`;
+
+        const dust = document.createElement('span');
+        dust.className = 'race-dust';
+        dust.textContent = '💨';
+
+        const pill = document.createElement('span');
+        pill.className = 'race-name-pill';
+        const fx = runner.isStunned ? ' 🍌' : runner.isBoosted ? ' ☕' : '';
+        pill.textContent = `${runner.name}${fx}`;
+
+        const avatar = document.createElement('span');
+        avatar.className = 'race-avatar-badge';
+        avatar.textContent = runner.avatar;
+
+        sprite.append(dust, pill, avatar);
+        lane.appendChild(sprite);
         track.appendChild(lane);
       });
 
@@ -398,6 +430,29 @@
       }
     }
   }
+
+  const LOBBY_WAITING_INFO = {
+    bingo: {
+      title: 'กำลังรอเริ่ม 🎱 i24 Bingo... ⏳',
+      desc: 'เตรียมตัวให้พร้อม! เดี๋ยว Host จะสุ่มคำศัพท์ 4×4 ให้คุณแตะติ๊กบนมือถือ'
+    },
+    quiz: {
+      title: 'กำลังรอเริ่ม ⚡ ทายคำกวนๆ... ⏳',
+      desc: 'เตรียมนิ้วให้พร้อม! อ่านโจทย์บนจอใหญ่แล้วกดตอบให้ไวที่สุด!'
+    },
+    vote: {
+      title: 'กำลังรอเริ่ม ⚖️ เสียงข้างมาก... ⏳',
+      desc: 'เตรียมทายใจเพื่อนทั้งห้อง! เลือกฝั่ง A หรือ B ให้ตรงกับเสียงส่วนใหญ่!'
+    },
+    bomb: {
+      title: 'กำลังรอเริ่ม 💣 ระเบิด Prod Bug... ⏳',
+      desc: 'ระวังให้ดี! ถ้าได้ระเบิดมาเมื่อไหร่ รีบโยนต่อให้เพื่อนก่อนมันบึ้ม!'
+    },
+    race: {
+      title: 'กำลังรอเริ่ม 🏁 วิ่งแข่งสัตว์... ⏳',
+      desc: 'วอร์มนิ้วรอเลย! กดรัวเพื่อวิ่ง โด๊ปกาแฟ และกดกันซีนเพื่อนเข้าเส้นชัย!'
+    }
+  };
 
   function renderPlayer() {
     if (!playerState) {
@@ -424,11 +479,17 @@
     $('p-mode-badge').textContent = modeLabels[mode] || mode;
 
     $('player-lobby').hidden = mode !== 'lobby';
+    if (mode === 'lobby' && serverState) {
+      const info = LOBBY_WAITING_INFO[serverState.selectedGame] || LOBBY_WAITING_INFO.bingo;
+      $('p-lobby-title').textContent = info.title;
+      $('p-lobby-desc').textContent = info.desc;
+    }
     $('player-bingo').hidden = mode !== 'bingo';
     $('player-quiz').hidden = mode !== 'quiz';
     $('player-vote').hidden = mode !== 'vote';
     $('player-bomb').hidden = mode !== 'bomb';
     $('player-race').hidden = mode !== 'race';
+    $('view-player').classList.toggle('is-wide-race', mode === 'race');
 
     // Player Bingo
     if (mode === 'bingo' && serverState) {
@@ -441,7 +502,6 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'bingo-cell';
-        if (idx === 12) btn.classList.add('is-free');
         if (markedSet.has(idx)) btn.classList.add('is-marked');
         btn.textContent = word;
         btn.setAttribute('aria-pressed', String(markedSet.has(idx)));
@@ -461,9 +521,44 @@
         grid.appendChild(btn);
       });
 
+      // Draw cute snowy trail line across completed 4-in-a-row lines
+      const svg = $('p-bingo-lines-svg');
+      svg.innerHTML = '';
+      const winningLines = playerState.winningLines || [];
+      winningLines.forEach((line) => {
+        const start = line[0];
+        const end = line[line.length - 1];
+        const x1 = (start % 4) * 100 + 50;
+        const y1 = Math.floor(start / 4) * 100 + 50;
+        const x2 = (end % 4) * 100 + 50;
+        const y2 = Math.floor(end / 4) * 100 + 50;
+
+        const glowEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        glowEl.setAttribute('x1', String(x1));
+        glowEl.setAttribute('y1', String(y1));
+        glowEl.setAttribute('x2', String(x2));
+        glowEl.setAttribute('y2', String(y2));
+        glowEl.setAttribute('stroke', '#EF4444');
+        glowEl.setAttribute('stroke-width', '4.5');
+        glowEl.setAttribute('stroke-opacity', '0.88');
+        glowEl.setAttribute('stroke-linecap', 'round');
+
+        const snowEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        snowEl.setAttribute('x1', String(x1));
+        snowEl.setAttribute('y1', String(y1));
+        snowEl.setAttribute('x2', String(x2));
+        snowEl.setAttribute('y2', String(y2));
+        snowEl.setAttribute('stroke', '#FFFFFF');
+        snowEl.setAttribute('stroke-width', '2.5');
+        snowEl.setAttribute('stroke-dasharray', '1 9');
+        snowEl.setAttribute('stroke-linecap', 'round');
+
+        svg.append(glowEl, snowEl);
+      });
+
       const claimBtn = $('p-bingo-claim-btn');
       claimBtn.disabled = !playerState.hasBingoLine || playerState.bingoWon;
-      claimBtn.textContent = playerState.bingoWon ? '🏆 คุณ BINGO แล้ว!' : '🎉 กดเพื่อ BINGO!';
+      claimBtn.textContent = playerState.bingoWon ? '🏆 คุณ BINGO แล้ว!' : '🎉 ครบ 4 ช่องเรียงกันแล้ว กด BINGO!';
     }
 
     // Player Quiz
@@ -497,11 +592,7 @@
           if (myAns && myAns.choiceIndex === idx) {
             btn.classList.add('is-picked');
           }
-          if (quiz.phase === 'reveal') {
-            if (idx === q.correctIndex) btn.classList.add('is-correct');
-            else if (myAns && myAns.choiceIndex === idx) btn.classList.add('is-wrong');
-            btn.disabled = true;
-          } else if (myAns) {
+          if (quiz.phase === 'reveal' || myAns) {
             btn.disabled = true;
           }
 
@@ -521,13 +612,7 @@
         });
 
         if (quiz.phase === 'reveal') {
-          if (myAns && myAns.isCorrect) {
-            resultEl.textContent = `✅ ถูกต้อง! +${myAns.points} คะแนน`;
-          } else if (myAns) {
-            resultEl.textContent = `❌ ผิดจ้า! ${q.explanation || ''}`;
-          } else {
-            resultEl.textContent = `⏰ หมดเวลา! ${q.explanation || ''}`;
-          }
+          resultEl.textContent = '👀 ดูเฉลยและผลคะแนนบนหน้าจอใหญ่ได้เลย!';
         } else if (myAns) {
           resultEl.textContent = 'ส่งคำตอบแล้ว! รอเพื่อนๆ และดูเฉลยบนจอใหญ่...';
         } else {
@@ -643,7 +728,52 @@
       const isRacing = race.phase === 'racing' && myRace.pos < 100;
 
       $('p-race-pos').textContent = `${myRace.pos}%`;
-      $('p-race-fill').style.inlineSize = `${myRace.pos}%`;
+      $('p-race-arena').classList.toggle('is-racing', isRacing);
+
+      // Mobile overview bar (all players)
+      const pOverview = $('p-race-overview');
+      pOverview.innerHTML = '<span class="race-overview-flag" aria-hidden="true">🏁</span>';
+      race.runners.forEach((runner) => {
+        const dot = document.createElement('span');
+        dot.className = 'race-overview-dot';
+        dot.textContent = runner.avatar;
+        dot.style.insetInlineStart = `${Math.max(4, Math.min(93, runner.pos))}%`;
+        pOverview.appendChild(dot);
+      });
+
+      // Mobile clay track (Top 6 leaders + self so 40 players stay clean & smooth!)
+      const pTrack = $('p-race-track');
+      pTrack.innerHTML = '';
+      const sortedMobileRunners = [...race.runners].sort((a, b) => b.pos - a.pos);
+      const topRunners = sortedMobileRunners.slice(0, 6);
+      if (!topRunners.some((r) => r.id === playerState.id)) {
+        const me = sortedMobileRunners.find((r) => r.id === playerState.id);
+        if (me) topRunners.push(me);
+      }
+      topRunners.forEach((runner) => {
+        const lane = document.createElement('div');
+        lane.className = 'race-clay-lane';
+        const sprite = document.createElement('div');
+        sprite.className = `race-runner-sprite ${runner.isStunned ? 'is-stunned' : ''}`;
+        sprite.style.insetInlineStart = `${Math.max(14, Math.min(89, 14 + runner.pos * 0.75))}%`;
+
+        const dust = document.createElement('span');
+        dust.className = 'race-dust';
+        dust.textContent = '💨';
+
+        const pill = document.createElement('span');
+        pill.className = `race-name-pill ${runner.id === playerState.id ? 'is-me' : ''}`;
+        const fx = runner.isStunned ? ' 🍌' : runner.isBoosted ? ' ☕' : '';
+        pill.textContent = `${runner.id === playerState.id ? '★ ' : ''}${runner.name}${fx}`;
+
+        const avatar = document.createElement('span');
+        avatar.className = 'race-avatar-badge';
+        avatar.textContent = runner.avatar;
+
+        sprite.append(dust, pill, avatar);
+        lane.appendChild(sprite);
+        pTrack.appendChild(lane);
+      });
 
       $('p-race-run-btn').disabled = !isRacing;
       $('p-race-boost-btn').disabled = !isRacing || !myRace.boostReady;
@@ -767,12 +897,13 @@
   const selectGameForQr = (gameMode) => {
     selectedGameMode = gameMode;
     hostStep = 'qr';
+    renderHost();
     loadJoinInfo();
-    if (serverState && serverState.mode !== 'lobby') {
-      apiPost('/api/host/mode', { mode: 'lobby' }).catch((err) => alert(err.message));
-    } else {
-      renderHost();
-    }
+    apiPost('/api/host/select-game', { game: gameMode }).catch(() => {
+      if (serverState && serverState.mode !== 'lobby') {
+        apiPost('/api/host/mode', { mode: 'lobby' }).catch(() => {});
+      }
+    });
   };
 
   $('start-bingo-from-lobby').addEventListener('click', () => selectGameForQr('bingo'));
@@ -839,7 +970,15 @@
   $('host-quiz-next-btn').addEventListener('click', () => apiPost('/api/host/quiz/next'));
   $('host-quiz-reveal-btn').addEventListener('click', () => apiPost('/api/host/quiz/reveal'));
   $('host-quiz-restart-btn').addEventListener('click', () => apiPost('/api/host/quiz/next', { restart: true }));
-  $('reset-scores-btn').addEventListener('click', () => apiPost('/api/host/reset-scores'));
+  $('reset-scores-btn').addEventListener('click', async () => {
+    try {
+      await apiPost('/api/host/reset-scores');
+      hostStep = 'select';
+      renderHost();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
 
   // Avatar selection
   document.querySelectorAll('.avatar-opt').forEach((btn) => {
@@ -895,8 +1034,21 @@
     });
   }
 
-  $('open-custom-dialog-btn').addEventListener('click', () => {
+  const syncCustomDialogPanels = () => {
+    const val = $('custom-game-select').value;
+    $('add-bingo-word-form').hidden = val !== 'bingo';
+    $('add-quiz-form').hidden = val !== 'quiz';
+    $('add-vote-form').hidden = val !== 'vote';
     $('custom-dialog-feedback').textContent = '';
+  };
+
+  $('custom-game-select').addEventListener('change', syncCustomDialogPanels);
+
+  $('open-custom-dialog-btn').addEventListener('click', () => {
+    if (['bingo', 'quiz', 'vote'].includes(selectedGameMode)) {
+      $('custom-game-select').value = selectedGameMode;
+    }
+    syncCustomDialogPanels();
     customDialog.showModal();
   });
 
@@ -922,6 +1074,39 @@
       await apiPost('/api/host/quiz/question', { prompt, choices, correctIndex, explanation });
       e.target.reset();
       $('custom-dialog-feedback').textContent = '✅ เพิ่มคำถามเข้าเกมเรียบร้อย!';
+    } catch (err) {
+      $('custom-dialog-feedback').textContent = err.message;
+    }
+  });
+
+  $('clear-quiz-questions-btn').addEventListener('click', async () => {
+    try {
+      await apiPost('/api/host/quiz/clear');
+      $('custom-dialog-feedback').textContent = '🗑️ ล้างคำถามเดิมแล้ว เพิ่มคำถามใหม่ของคุณได้เลย!';
+    } catch (err) {
+      $('custom-dialog-feedback').textContent = err.message;
+    }
+  });
+
+  $('add-vote-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await apiPost('/api/host/vote/question', {
+        prompt: $('new-vote-prompt').value,
+        optionA: $('new-vote-a').value,
+        optionB: $('new-vote-b').value
+      });
+      e.target.reset();
+      $('custom-dialog-feedback').textContent = '✅ เพิ่มโจทย์เสียงข้างมากเรียบร้อย!';
+    } catch (err) {
+      $('custom-dialog-feedback').textContent = err.message;
+    }
+  });
+
+  $('clear-vote-questions-btn').addEventListener('click', async () => {
+    try {
+      await apiPost('/api/host/vote/clear');
+      $('custom-dialog-feedback').textContent = '🗑️ ล้างโจทย์เสียงข้างมากเดิมแล้ว เพิ่มโจทย์ใหม่ได้เลย!';
     } catch (err) {
       $('custom-dialog-feedback').textContent = err.message;
     }

@@ -1063,54 +1063,233 @@ code,
   background: #15803D;
 }
 
-.race-track {
+/* Animated Christmas Stadium Racetrack */
+.race-stadium-card {
+  padding: 1rem;
+}
+
+.race-stadium-top {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  margin-block-start: 1rem;
-  padding: 0.85rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-low);
-  border-inline-end: 6px dashed #E21B3C;
-  max-block-size: 400px;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-end: 0.75rem;
+}
+
+.race-distance-pill {
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  background: #FACC15;
+  border: 2px solid #1E293B;
+  color: #1E293B;
+  font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.race-overview-bar {
+  position: relative;
+  inline-size: 100%;
+  block-size: 26px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2px solid #1E293B;
+  overflow: hidden;
+}
+
+.race-overview-dot {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.95rem;
+  transition: inset-inline-start 140ms linear;
+}
+
+.race-overview-flag {
+  position: absolute;
+  inset-inline-end: 6px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+}
+
+.race-arena {
+  position: relative;
+  border-radius: var(--radius-md);
+  border: 2px solid #1E293B;
+  overflow: hidden;
+  background: #87CEEB;
+}
+
+@keyframes sceneryScroll {
+  from { background-position-x: 0; }
+  to { background-position-x: -480px; }
+}
+
+.race-scenery {
+  position: relative;
+  block-size: 96px;
+  background: linear-gradient(180deg, #7DD3FC 0%, #BAE6FD 100%);
+  overflow: hidden;
+}
+
+.race-clouds {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60' viewBox='0 0 240 60'%3E%3Cellipse cx='45' cy='24' rx='22' ry='11' fill='%23fff'/%3E%3Cellipse cx='62' cy='20' rx='16' ry='12' fill='%23fff'/%3E%3Cellipse cx='175' cy='30' rx='20' ry='10' fill='%23fff'/%3E%3Cellipse cx='190' cy='26' rx='14' ry='11' fill='%23fff'/%3E%3Ccircle cx='110' cy='14' r='2' fill='%23fff'/%3E%3Ccircle cx='220' cy='18' r='2.5' fill='%23fff'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+}
+
+.race-hills {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 64px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='64' viewBox='0 0 480 64'%3E%3Cpath d='M0 64 Q60 22 140 44 T290 36 T480 46 L480 64 Z' fill='%2322C55E'/%3E%3Cpath d='M0 64 Q100 38 200 50 T400 42 T480 54 L480 64 Z' fill='%2316A34A'/%3E%3Crect x='95' y='28' width='26' height='22' fill='%23EF4444' stroke='%231E293B' stroke-width='1.5'/%3E%3Cpolygon points='91,29 108,16 125,29' fill='%23DC2626' stroke='%231E293B' stroke-width='1.5'/%3E%3Crect x='132' y='24' width='12' height='26' fill='%23FFFFFF' stroke='%231E293B' stroke-width='1.5'/%3E%3Cpath d='M126 14 L150 34 M150 14 L126 34' stroke='%23FACC15' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='65' cy='34' r='11' fill='%2315803D' stroke='%231E293B' stroke-width='1.5'/%3E%3Crect x='63' y='44' width='4' height='8' fill='%2378350F'/%3E%3Crect x='330' y='26' width='26' height='22' fill='%23EF4444' stroke='%231E293B' stroke-width='1.5'/%3E%3Cpolygon points='326,27 343,14 360,27' fill='%23DC2626' stroke='%231E293B' stroke-width='1.5'/%3E%3Ccircle cx='390' cy='32' r='11' fill='%2315803D' stroke='%231E293B' stroke-width='1.5'/%3E%3Crect x='388' y='42' width='4' height='8' fill='%2378350F'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: 0 bottom;
+}
+
+.race-arena.is-racing .race-clouds {
+  animation: sceneryScroll 14s linear infinite;
+}
+
+.race-arena.is-racing .race-hills {
+  animation: sceneryScroll 4s linear infinite;
+}
+
+.race-clay-track {
+  position: relative;
+  background-color: #E38B45;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.25) 0 4px,
+      transparent 4px 48px
+    );
+  border-block-start: 4px solid #16A34A;
+  padding-block: 0.35rem;
+  min-block-size: 240px;
+  max-block-size: 520px;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
-.race-lane {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.race-clay-track::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 26px;
+  inline-size: 12px;
+  background-image: repeating-conic-gradient(#1E293B 0% 25%, #FFFFFF 0% 50%);
+  background-size: 12px 12px;
+  opacity: 0.85;
+  pointer-events: none;
 }
 
-.race-lane-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.race-bar-bg {
+.race-clay-lane {
   position: relative;
-  block-size: 2rem;
-  border-radius: var(--radius-xs);
-  background: rgba(15, 23, 42, 0.08);
-  overflow: hidden;
+  block-size: 2.05rem;
+  border-block-end: 2px solid rgba(255, 255, 255, 0.65);
+  display: flex;
+  align-items: center;
 }
 
-.race-bar-fill {
-  block-size: 100%;
-  background: linear-gradient(90deg, #0037B0, #1368CE);
-  transition: inline-size 120ms linear;
+.race-clay-lane:last-child {
+  border-block-end: 0;
 }
 
-.race-runner-icon {
+@keyframes runnerBounce {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0) rotate(-3deg); }
+  50% { transform: translate(-50%, -50%) translateY(-4px) rotate(3deg); }
+}
+
+.race-runner-sprite {
   position: absolute;
   inset-block-start: 50%;
   transform: translate(-50%, -50%);
-  font-size: 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  z-index: 2;
   transition: inset-inline-start 120ms linear;
+  white-space: nowrap;
+}
+
+.race-arena.is-racing .race-runner-sprite:not(.is-stunned) {
+  animation: runnerBounce 280ms ease-in-out infinite;
+}
+
+.race-name-pill {
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #1E293B;
+  color: #1E293B;
+  font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.race-avatar-badge {
+  font-size: 1.45rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+.race-dust {
+  font-size: 0.9rem;
+  opacity: 0;
+}
+
+.race-arena.is-racing .race-runner-sprite:not(.is-stunned) .race-dust {
+  opacity: 0.85;
+}
+
+.race-go-circle {
+  position: absolute;
+  inset-block-start: 56%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  inline-size: 112px;
+  block-size: 112px;
+  border-radius: 50%;
+  background: #22C55E;
+  border: 4px solid #1E293B;
+  box-shadow: 0 6px 0 #15803D, 0 12px 24px rgba(0, 0, 0, 0.28);
+  color: #FFFFFF;
+  font-family: 'Mali', 'Noto Sans Thai', sans-serif;
+  font-size: 2.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 5;
+  transition: transform 100ms ease;
+}
+
+.race-go-circle:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.race-go-circle:active {
+  transform: translate(-50%, -47%) scale(0.97);
+}
+
+.race-bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--outline-variant);
+}
+
+.race-name-pill.is-me {
+  background: #FEF08A;
+  border-color: #B45309;
 }
 
 .race-mini-bar {
@@ -1323,6 +1502,10 @@ code,
   margin-inline: auto;
 }
 
+.player-layout.is-wide-race {
+  max-inline-size: 1160px;
+}
+
 .stack-form {
   display: flex;
   flex-direction: column;
@@ -1419,21 +1602,34 @@ select:focus {
   gap: 0.2rem;
 }
 
+.bingo-board-wrap {
+  position: relative;
+}
+
+.bingo-strike-svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
 .bingo-card-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.35rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
 }
 
 .bingo-cell {
   aspect-ratio: 1;
-  padding: 0.25rem;
+  padding: 0.35rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--outline-variant);
   background: var(--surface-lowest);
   color: var(--on-surface);
   font-family: inherit;
-  font-size: clamp(0.58rem, 2.1vw, 0.74rem);
+  font-size: clamp(0.68rem, 2.5vw, 0.84rem);
   font-weight: 600;
   line-height: 1.15;
   text-wrap: balance;
