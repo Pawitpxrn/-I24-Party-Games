@@ -755,7 +755,7 @@
         lane.className = 'race-clay-lane';
         const sprite = document.createElement('div');
         sprite.className = `race-runner-sprite ${runner.isStunned ? 'is-stunned' : ''}`;
-        sprite.style.insetInlineStart = `${Math.max(14, Math.min(89, 14 + runner.pos * 0.75))}%`;
+        sprite.style.insetInlineStart = `${Math.max(15, Math.min(82, 15 + runner.pos * 0.67))}%`;
 
         const dust = document.createElement('span');
         dust.className = 'race-dust';
