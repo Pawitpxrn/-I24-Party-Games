@@ -1,0 +1,909 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const QRCode = require('qrcode');
+
+const { DEFAULT_BINGO_WORDS, DEFAULT_QUIZ_QUESTIONS, DEFAULT_VOTE_PROMPTS } = require('./data/content');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const FREE_CENTER_TEXT = 'FREE ☕ กาแฟฟรี';
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon'
+};
+
+function getLanIp() {
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    for (const iface of interfaces[name] || []) {
+      if (iface.family === 'IPv4' && !iface.internal) {
+        return iface.address;
+      }
+    }
+  }
+  return 'localhost';
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function generateBingoCard(words) {
+  const pool = words.length >= 24 ? words : [...words, ...DEFAULT_BINGO_WORDS];
+  const uniquePool = [...new Set(pool)];
+  const picked = shuffle(uniquePool).slice(0, 24);
+  const grid = [];
+  let idx = 0;
+  for (let i = 0; i < 25; i += 1) {
+    if (i === 12) {
+      grid.push(FREE_CENTER_TEXT);
+    } else {
+      grid.push(picked[idx] || `i24 Word #${idx + 1}`);
+      idx += 1;
+    }
+  }
+  return grid;
+}
+
+function hasBingoLine(markedSet) {
+  const lines = [
+    // Rows
+    [0, 1, 2, 3, 4],
+    [5, 6, 7, 8, 9],
+    [10, 11, 12, 13, 14],
+    [15, 16, 17, 18, 19],
+    [20, 21, 22, 23, 24],
+    // Columns
+    [0, 5, 10, 15, 20],
+    [1, 6, 11, 16, 21],
+    [2, 7, 12, 17, 22],
+    [3, 8, 13, 18, 23],
+    [4, 9, 14, 19, 24],
+    // Diagonals
+    [0, 6, 12, 18, 24],
+    [4, 8, 12, 16, 20]
+  ];
+  return lines.some((line) => line.every((idx) => markedSet.has(idx)));
+}
+
+const state = {
+  mode: 'lobby', // 'lobby' | 'bingo' | 'quiz'
+  players: new Map(), // playerId -> { id, name, avatar, score, card, marked: Set<number>, bingoWon: boolean }
+  bingo: {
+    words: [...DEFAULT_BINGO_WORDS],
+    drawnWords: [],
+    currentWord: null,
+    winners: [] // { playerId, name, avatar, time }
+  },
+  quiz: {
+    questions: DEFAULT_QUIZ_QUESTIONS.map((q) => ({ ...q, choices: [...q.choices] })),
+    phase: 'idle', // 'idle' | 'question' | 'reveal' | 'finished'
+    currentIndex: -1,
+    questionStartedAt: 0,
+    durationSec: 20,
+    answers: new Map() // playerId -> { choiceIndex, answeredAt, points }
+  },
+  vote: {
+    prompts: [...DEFAULT_VOTE_PROMPTS],
+    phase: 'idle', // 'idle' | 'voting' | 'reveal' | 'finished'
+    currentIndex: -1,
+    votes: new Map() // voterId -> targetPlayerId
+  },
+  bomb: {
+    phase: 'idle', // 'idle' | 'ticking' | 'exploded'
+    holderId: null,
+    explodeAt: 0,
+    durationSec: 0,
+    passLog: [],
+    victim: null,
+    timerHandle: null
+  },
+  race: {
+    phase: 'idle', // 'idle' | 'racing' | 'finished'
+    progress: new Map(), // playerId -> { pos: number, taps: number, boostUntil: number, stunUntil: number, saboCooldownUntil: number, finishOrder: number | null }
+    finishOrder: [], // array of { id, name, avatar, rank, points }
+    feed: [] // latest race events (sabotage, boost, finish)
+  }
+};
+
+const sseClients = new Set();
+
+function getPublicState() {
+  const playersList = Array.from(state.players.values()).map((p) => ({
+    id: p.id,
+    name: p.name,
+    avatar: p.avatar,
+    score: p.score,
+    bingoWon: p.bingoWon
+  }));
+
+  const currentQuestionRaw =
+    state.quiz.currentIndex >= 0 && state.quiz.currentIndex < state.quiz.questions.length
+      ? state.quiz.questions[state.quiz.currentIndex]
+      : null;
+
+  let currentQuestion = null;
+  if (currentQuestionRaw) {
+    currentQuestion = {
+      id: currentQuestionRaw.id,
+      category: currentQuestionRaw.category,
+      prompt: currentQuestionRaw.prompt,
+      choices: currentQuestionRaw.choices,
+      ...(state.quiz.phase === 'reveal'
+        ? {
+            correctIndex: currentQuestionRaw.correctIndex,
+            explanation: currentQuestionRaw.explanation
+          }
+        : {})
+    };
+  }
+
+  const choiceCounts = [0, 0, 0, 0];
+  for (const ans of state.quiz.answers.values()) {
+    if (ans.choiceIndex >= 0 && ans.choiceIndex < 4) {
+      choiceCounts[ans.choiceIndex] += 1;
+    }
+  }
+
+  let countA = 0;
+  let countB = 0;
+  for (const choice of state.vote.votes.values()) {
+    if (choice === 'A') countA += 1;
+    else if (choice === 'B') countB += 1;
+  }
+  const currentVoteItem =
+    state.vote.currentIndex >= 0 && state.vote.currentIndex < state.vote.prompts.length
+      ? state.vote.prompts[state.vote.currentIndex]
+      : null;
+
+  const bombHolder = state.bomb.holderId ? state.players.get(state.bomb.holderId) : null;
+
+  return {
+    mode: state.mode,
+    serverTime: Date.now(),
+    players: playersList,
+    bingo: {
+      totalWords: state.bingo.words.length,
+      words: state.bingo.words,
+      drawnWords: state.bingo.drawnWords,
+      currentWord: state.bingo.currentWord,
+      winners: state.bingo.winners
+    },
+    quiz: {
+      totalQuestions: state.quiz.questions.length,
+      phase: state.quiz.phase,
+      currentIndex: state.quiz.currentIndex,
+      questionStartedAt: state.quiz.questionStartedAt,
+      durationSec: state.quiz.durationSec,
+      answeredCount: state.quiz.answers.size,
+      choiceCounts,
+      currentQuestion,
+      leaderboard: [...playersList].sort((a, b) => b.score - a.score)
+    },
+    vote: {
+      totalPrompts: state.vote.prompts.length,
+      phase: state.vote.phase,
+      currentIndex: state.vote.currentIndex,
+      currentQuestion: currentVoteItem,
+      votedCount: state.vote.votes.size,
+      countA: state.vote.phase === 'reveal' ? countA : 0,
+      countB: state.vote.phase === 'reveal' ? countB : 0
+    },
+    bomb: {
+      phase: state.bomb.phase,
+      holder: bombHolder ? { id: bombHolder.id, name: bombHolder.name, avatar: bombHolder.avatar } : null,
+      explodeAt: state.bomb.explodeAt,
+      durationSec: state.bomb.durationSec,
+      passLog: state.bomb.passLog.slice(-8),
+      victim: state.bomb.victim
+    },
+    race: {
+      phase: state.race.phase,
+      runners: playersList.map((p) => {
+        const r = state.race.progress.get(p.id) || { pos: 0, taps: 0, boostUntil: 0, stunUntil: 0, saboCooldownUntil: 0 };
+        return {
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          pos: Math.min(100, Math.round(r.pos)),
+          isBoosted: r.boostUntil > Date.now(),
+          isStunned: r.stunUntil > Date.now()
+        };
+      }),
+      finishOrder: state.race.finishOrder,
+      feed: state.race.feed.slice(-6)
+    }
+  };
+}
+
+function getPlayerPrivateState(playerId) {
+  const p = state.players.get(playerId);
+  if (!p) return null;
+  const myAnswer = state.quiz.answers.get(playerId) || null;
+  const myRace = state.race.progress.get(playerId) || null;
+  return {
+    id: p.id,
+    name: p.name,
+    avatar: p.avatar,
+    score: p.score,
+    card: p.card,
+    marked: Array.from(p.marked),
+    bingoWon: p.bingoWon,
+    hasBingoLine: hasBingoLine(p.marked),
+    myAnswer,
+    myVote: state.vote.votes.get(playerId) || null,
+    myRace: myRace
+      ? {
+          pos: Math.min(100, Math.round(myRace.pos)),
+          taps: myRace.taps,
+          boostReady: myRace.taps >= 8 && myRace.boostUntil <= Date.now(),
+          boostActive: myRace.boostUntil > Date.now(),
+          stunActive: myRace.stunUntil > Date.now(),
+          saboReady: myRace.saboCooldownUntil <= Date.now(),
+          saboCooldownSec: Math.max(0, Math.ceil((myRace.saboCooldownUntil - Date.now()) / 1000))
+        }
+      : null
+  };
+}
+
+function broadcastState() {
+  const payload = `data: ${JSON.stringify({ type: 'state', state: getPublicState() })}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(payload);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}
+
+function sendJson(res, statusCode, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+}
+
+function parseJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 1024 * 256) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(reqPath, res) {
+  const safePath = reqPath === '/' ? '/index.html' : reqPath;
+  const normalized = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
+  const filePath = path.join(PUBLIC_DIR, normalized);
+  if (!filePath.startsWith(PUBLIC_DIR)) {
+    res.writeHead(403);
+    return res.end('Forbidden');
+  }
+  fs.readFile(filePath, (err, content) => {
+    if (err) {
+      res.writeHead(404);
+      return res.end('Not found');
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(content);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname;
+
+  try {
+    // SSE stream
+    if (req.method === 'GET' && pathname === '/api/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive'
+      });
+      res.write(`data: ${JSON.stringify({ type: 'state', state: getPublicState() })}\n\n`);
+      sseClients.add(res);
+      req.on('close', () => {
+        sseClients.delete(res);
+      });
+      return;
+    }
+
+    // Network info for QR code
+    if (req.method === 'GET' && pathname === '/api/info') {
+      const lanIp = getLanIp();
+      const hostHeader = req.headers.host || `localhost:${PORT}`;
+      const isLocalhost = hostHeader.startsWith('localhost') || hostHeader.startsWith('127.0.0.1');
+      const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+      const joinBase = isLocalhost ? `http://${lanIp}:${PORT}` : `${proto}://${hostHeader}`;
+      return sendJson(res, 200, {
+        lanIp,
+        port: PORT,
+        joinUrl: `${joinBase}/?role=player`
+      });
+    }
+
+    // QR SVG generator
+    if (req.method === 'GET' && pathname === '/api/qr') {
+      const text = url.searchParams.get('text') || `http://${getLanIp()}:${PORT}/?role=player`;
+      const svg = await QRCode.toString(text, {
+        type: 'svg',
+        margin: 2,
+        width: 240,
+        color: { dark: '#0f172a', light: '#ffffff' }
+      });
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+      return res.end(svg);
+    }
+
+    // Public + optional player state
+    if (req.method === 'GET' && pathname === '/api/state') {
+      const playerId = url.searchParams.get('playerId');
+      return sendJson(res, 200, {
+        state: getPublicState(),
+        player: playerId ? getPlayerPrivateState(playerId) : null
+      });
+    }
+
+    // Player join or reconnect
+    if (req.method === 'POST' && pathname === '/api/join') {
+      const body = await parseJsonBody(req);
+      const existingId = typeof body.playerId === 'string' ? body.playerId.trim() : '';
+      if (existingId && state.players.has(existingId)) {
+        const existing = state.players.get(existingId);
+        if (typeof body.name === 'string' && body.name.trim()) {
+          existing.name = body.name.trim().slice(0, 24);
+        }
+        if (typeof body.avatar === 'string' && body.avatar.trim()) {
+          existing.avatar = body.avatar.trim().slice(0, 4);
+        }
+        broadcastState();
+        return sendJson(res, 200, { player: getPlayerPrivateState(existingId), state: getPublicState() });
+      }
+
+      const name = (typeof body.name === 'string' ? body.name.trim() : '').slice(0, 24);
+      if (!name) {
+        return sendJson(res, 400, { error: 'กรุณาใส่ชื่อเล่นก่อนเข้าเกม' });
+      }
+      const avatar = (typeof body.avatar === 'string' && body.avatar.trim()) || '🧑‍💻';
+      const id = crypto.randomUUID();
+      const player = {
+        id,
+        name,
+        avatar: avatar.slice(0, 4),
+        score: 0,
+        card: generateBingoCard(state.bingo.words),
+        marked: new Set([12]), // Free center tile pre-marked
+        bingoWon: false
+      };
+      state.players.set(id, player);
+      broadcastState();
+      return sendJson(res, 200, { player: getPlayerPrivateState(id), state: getPublicState() });
+    }
+
+    // Player: toggle Bingo tile
+    if (req.method === 'POST' && pathname === '/api/player/bingo/toggle') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      const index = Number(body.index);
+      if (!player || !Number.isInteger(index) || index < 0 || index > 24) {
+        return sendJson(res, 400, { error: 'Invalid player or cell index' });
+      }
+      if (index !== 12) {
+        if (player.marked.has(index)) {
+          player.marked.delete(index);
+        } else {
+          player.marked.add(index);
+        }
+      }
+      return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+    }
+
+    // Player: claim BINGO!
+    if (req.method === 'POST' && pathname === '/api/player/bingo/claim') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      if (!player) {
+        return sendJson(res, 404, { error: 'ไม่พบข้อมูลผู้เล่น' });
+      }
+      if (!hasBingoLine(player.marked)) {
+        return sendJson(res, 400, { error: 'ยังไม่ครบ 5 ช่องเรียงกัน (แนวนอน/แนวตั้ง/ทแยง) นะ!' });
+      }
+      // Verify marked cells in at least one winning line were actually drawn (or center free tile)
+      const drawnSet = new Set(state.bingo.drawnWords);
+      const lines = [
+        [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
+        [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
+        [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
+      ];
+      const validWin = lines.some((line) =>
+        line.every((idx) => player.marked.has(idx) && (idx === 12 || drawnSet.has(player.card[idx])))
+      );
+      if (!validWin) {
+        return sendJson(res, 400, { error: 'มีบางช่องที่ Host ยังไม่ได้สุ่มออกนะ อย่าแอบโกงสิ! 👀' });
+      }
+      if (!player.bingoWon) {
+        player.bingoWon = true;
+        player.score += 1000;
+        state.bingo.winners.push({
+          playerId: player.id,
+          name: player.name,
+          avatar: player.avatar,
+          time: new Date().toLocaleTimeString('th-TH', { hour12: false })
+        });
+        broadcastState();
+      }
+      return sendJson(res, 200, { ok: true, player: getPlayerPrivateState(player.id) });
+    }
+
+    // Player: submit Quiz answer
+    if (req.method === 'POST' && pathname === '/api/player/quiz/answer') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      const choiceIndex = Number(body.choiceIndex);
+      if (!player || !Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > 3) {
+        return sendJson(res, 400, { error: 'Invalid answer' });
+      }
+      if (state.mode !== 'quiz' || state.quiz.phase !== 'question') {
+        return sendJson(res, 400, { error: 'หมดเวลาตอบหรือยังไม่เริ่มข้อนี้' });
+      }
+      if (state.quiz.answers.has(player.id)) {
+        return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+      }
+
+      const elapsedMs = Math.max(0, Date.now() - state.quiz.questionStartedAt);
+      const maxMs = state.quiz.durationSec * 1000;
+      const question = state.quiz.questions[state.quiz.currentIndex];
+      const isCorrect = question && choiceIndex === question.correctIndex;
+
+      let points = 0;
+      if (isCorrect) {
+        const speedRatio = Math.max(0, 1 - elapsedMs / maxMs);
+        points = Math.round(500 + 500 * speedRatio);
+        player.score += points;
+      }
+      state.quiz.answers.set(player.id, {
+        choiceIndex,
+        answeredAt: Date.now(),
+        points,
+        isCorrect
+      });
+      broadcastState();
+      return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+    }
+
+    // Player: cast Vote (Majority Rules A or B)
+    if (req.method === 'POST' && pathname === '/api/player/vote/cast') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      const choice = body.choice;
+      if (!player || !['A', 'B'].includes(choice)) {
+        return sendJson(res, 400, { error: 'กรุณาเลือกฝั่ง A หรือ B' });
+      }
+      if (state.mode !== 'vote' || state.vote.phase !== 'voting') {
+        return sendJson(res, 400, { error: 'ยังไม่เปิดให้เลือกในรอบนี้' });
+      }
+      state.vote.votes.set(player.id, choice);
+      broadcastState();
+      return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+    }
+
+    // Player: pass Bomb (Prod Bug)
+    if (req.method === 'POST' && pathname === '/api/player/bomb/pass') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      const target = state.players.get(body.targetId);
+      if (!player || !target || player.id === target.id) {
+        return sendJson(res, 400, { error: 'เลือกเพื่อนคนอื่นเพื่อโยนระเบิด!' });
+      }
+      if (state.mode !== 'bomb' || state.bomb.phase !== 'ticking') {
+        return sendJson(res, 400, { error: 'ระเบิดยังไม่เริ่มทำงานหรือระเบิดไปแล้ว!' });
+      }
+      if (state.bomb.holderId !== player.id) {
+        return sendJson(res, 400, { error: 'ตอนนี้ระเบิดไม่ได้อยู่ที่คุณ!' });
+      }
+      state.bomb.holderId = target.id;
+      state.bomb.passLog.push(`${player.avatar} ${player.name} ➔ ${target.avatar} ${target.name}`);
+      broadcastState();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Player: Race action ('run' | 'boost' | 'sabotage')
+    if (req.method === 'POST' && pathname === '/api/player/race/action') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      const action = body.action;
+      if (!player || !['run', 'boost', 'sabotage'].includes(action)) {
+        return sendJson(res, 400, { error: 'Invalid race action' });
+      }
+      if (state.mode !== 'race' || state.race.phase !== 'racing') {
+        return sendJson(res, 400, { error: 'การแข่งขันยังไม่เริ่มหรือจบไปแล้ว!' });
+      }
+      let r = state.race.progress.get(player.id);
+      if (!r) {
+        r = { pos: 0, taps: 0, boostUntil: 0, stunUntil: 0, saboCooldownUntil: 0 };
+        state.race.progress.set(player.id, r);
+      }
+      if (r.pos >= 100) {
+        return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+      }
+
+      const now = Date.now();
+      if (action === 'run') {
+        const step = r.stunUntil > now ? 1 : r.boostUntil > now ? 5 : 2.5;
+        r.pos = Math.min(100, r.pos + step);
+        r.taps += 1;
+      } else if (action === 'boost') {
+        if (r.taps < 8) {
+          return sendJson(res, 400, { error: 'กดวิ่งให้ครบ 8 ครั้งก่อนถึงจะใช้กาแฟ Turbo ได้!' });
+        }
+        r.taps = 0;
+        r.boostUntil = now + 3000;
+        state.race.feed.push(`☕ ${player.avatar} ${player.name} โด๊ปกาแฟ Turbo x2!`);
+      } else if (action === 'sabotage') {
+        if (r.saboCooldownUntil > now) {
+          return sendJson(res, 400, { error: 'ปุ่มกันซีนกำลังคูลดาวน์ รอแป๊บ!' });
+        }
+        // Find current leader (other than self) who hasn't finished
+        let leaderId = null;
+        let leaderPos = -1;
+        for (const [pid, pr] of state.race.progress.entries()) {
+          if (pid !== player.id && pr.pos < 100 && pr.pos > leaderPos) {
+            leaderPos = pr.pos;
+            leaderId = pid;
+          }
+        }
+        if (!leaderId) {
+          return sendJson(res, 400, { error: 'ยังไม่มีเพื่อนให้นำหน้าให้กันซีน!' });
+        }
+        const targetRunner = state.race.progress.get(leaderId);
+        const targetPlayer = state.players.get(leaderId);
+        targetRunner.pos = Math.max(0, targetRunner.pos - 8);
+        targetRunner.stunUntil = now + 2200;
+        r.saboCooldownUntil = now + 4500;
+        if (targetPlayer) {
+          state.race.feed.push(`🍌 ${player.avatar} ${player.name} กันซีน ${targetPlayer.avatar} ${targetPlayer.name} ถอยหลัง -8%!`);
+        }
+      }
+
+      // Check finish
+      if (r.pos >= 100 && !state.race.finishOrder.some((f) => f.id === player.id)) {
+        const rank = state.race.finishOrder.length + 1;
+        const ptsMap = [500, 300, 150];
+        const pts = ptsMap[rank - 1] || 50;
+        player.score += pts;
+        state.race.finishOrder.push({
+          id: player.id,
+          name: player.name,
+          avatar: player.avatar,
+          rank,
+          points: pts
+        });
+        state.race.feed.push(`🏁 ${player.avatar} ${player.name} เข้าเส้นชัยอันดับที่ ${rank}! (+${pts} pts)`);
+        const totalRunners = state.players.size;
+        if (state.race.finishOrder.length >= Math.min(3, totalRunners)) {
+          state.race.phase = 'finished';
+        }
+      }
+
+      broadcastState();
+      return sendJson(res, 200, { player: getPlayerPrivateState(player.id) });
+    }
+
+    // Host: change mode
+    if (req.method === 'POST' && pathname === '/api/host/mode') {
+      const body = await parseJsonBody(req);
+      if (!['lobby', 'bingo', 'quiz', 'vote', 'bomb', 'race'].includes(body.mode)) {
+        return sendJson(res, 400, { error: 'Invalid mode' });
+      }
+      state.mode = body.mode;
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Bingo draw next word
+    if (req.method === 'POST' && pathname === '/api/host/bingo/draw') {
+      const drawnSet = new Set(state.bingo.drawnWords);
+      const remaining = state.bingo.words.filter((w) => !drawnSet.has(w));
+      if (remaining.length === 0) {
+        return sendJson(res, 400, { error: 'สุ่มครบทุกคำแล้ว! กดเริ่มรอบใหม่ได้เลย' });
+      }
+      const nextWord = remaining[Math.floor(Math.random() * remaining.length)];
+      state.bingo.drawnWords.push(nextWord);
+      state.bingo.currentWord = nextWord;
+      broadcastState();
+      return sendJson(res, 200, { currentWord: nextWord, state: getPublicState() });
+    }
+
+    // Host: Bingo reset round
+    if (req.method === 'POST' && pathname === '/api/host/bingo/reset') {
+      state.bingo.drawnWords = [];
+      state.bingo.currentWord = null;
+      state.bingo.winners = [];
+      for (const player of state.players.values()) {
+        player.card = generateBingoCard(state.bingo.words);
+        player.marked = new Set([12]);
+        player.bingoWon = false;
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Add custom Bingo word
+    if (req.method === 'POST' && pathname === '/api/host/bingo/words') {
+      const body = await parseJsonBody(req);
+      const word = (typeof body.word === 'string' ? body.word.trim() : '').slice(0, 80);
+      if (!word) {
+        return sendJson(res, 400, { error: 'กรุณาพิมพ์คำที่ต้องการเพิ่ม' });
+      }
+      if (!state.bingo.words.includes(word)) {
+        state.bingo.words.unshift(word);
+        broadcastState();
+      }
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Quiz start / next
+    if (req.method === 'POST' && pathname === '/api/host/quiz/next') {
+      const body = await parseJsonBody(req);
+      if (body.restart) {
+        state.quiz.currentIndex = 0;
+      } else {
+        state.quiz.currentIndex += 1;
+      }
+      state.quiz.answers.clear();
+
+      if (state.quiz.currentIndex >= state.quiz.questions.length) {
+        state.quiz.phase = 'finished';
+      } else {
+        state.quiz.phase = 'question';
+        state.quiz.questionStartedAt = Date.now();
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Quiz reveal answer
+    if (req.method === 'POST' && pathname === '/api/host/quiz/reveal') {
+      if (state.quiz.phase === 'question') {
+        state.quiz.phase = 'reveal';
+        broadcastState();
+      }
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Quiz add custom question
+    if (req.method === 'POST' && pathname === '/api/host/quiz/question') {
+      const body = await parseJsonBody(req);
+      const prompt = (typeof body.prompt === 'string' ? body.prompt.trim() : '').slice(0, 200);
+      const choices = Array.isArray(body.choices)
+        ? body.choices.map((c) => String(c).trim().slice(0, 100)).filter(Boolean)
+        : [];
+      const correctIndex = Number(body.correctIndex);
+      if (!prompt || choices.length !== 4 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
+        return sendJson(res, 400, { error: 'กรุณากรอกคำถาม ตัวเลือก 4 ข้อ และระบุข้อที่ถูก' });
+      }
+      state.quiz.questions.push({
+        id: `custom-${Date.now()}`,
+        category: (typeof body.category === 'string' && body.category.trim()) || 'คำถามทีมเรา',
+        prompt,
+        choices,
+        correctIndex,
+        explanation: (typeof body.explanation === 'string' ? body.explanation.trim() : '') || 'ฮาๆ กันไปครับทีมงาน!'
+      });
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Vote next / reveal
+    if (req.method === 'POST' && pathname === '/api/host/vote/next') {
+      const body = await parseJsonBody(req);
+      if (body.restart) {
+        state.vote.currentIndex = 0;
+      } else {
+        state.vote.currentIndex += 1;
+      }
+      state.vote.votes.clear();
+      if (state.vote.currentIndex >= state.vote.prompts.length) {
+        state.vote.phase = 'finished';
+      } else {
+        state.vote.phase = 'voting';
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/vote/reveal') {
+      if (state.vote.phase === 'voting') {
+        state.vote.phase = 'reveal';
+        let cA = 0;
+        let cB = 0;
+        for (const ch of state.vote.votes.values()) {
+          if (ch === 'A') cA += 1;
+          else if (ch === 'B') cB += 1;
+        }
+        if (cA > 0 || cB > 0) {
+          for (const [pid, ch] of state.vote.votes.entries()) {
+            const won = (cA > cB && ch === 'A') || (cB > cA && ch === 'B') || (cA === cB);
+            if (won && state.players.has(pid)) {
+              state.players.get(pid).score += 250;
+            }
+          }
+        }
+        broadcastState();
+      }
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Bomb start / reset
+    if (req.method === 'POST' && pathname === '/api/host/bomb/start') {
+      const playersArr = Array.from(state.players.values());
+      if (playersArr.length < 2) {
+        return sendJson(res, 400, { error: 'ต้องมีผู้เล่นอย่างน้อย 2 คนถึงจะโยนระเบิดกันได้!' });
+      }
+      if (state.bomb.timerHandle) {
+        clearTimeout(state.bomb.timerHandle);
+      }
+      const starter = playersArr[Math.floor(Math.random() * playersArr.length)];
+      const durationSec = 12 + Math.floor(Math.random() * 9); // 12-20s random fuse
+      state.bomb.phase = 'ticking';
+      state.bomb.holderId = starter.id;
+      state.bomb.durationSec = durationSec;
+      state.bomb.explodeAt = Date.now() + durationSec * 1000;
+      state.bomb.passLog = [`💣 เริ่มต้นที่ ${starter.avatar} ${starter.name}!`];
+      state.bomb.victim = null;
+
+      state.bomb.timerHandle = setTimeout(() => {
+        if (state.bomb.phase !== 'ticking') return;
+        const victim = state.players.get(state.bomb.holderId);
+        state.bomb.phase = 'exploded';
+        state.bomb.victim = victim
+          ? { id: victim.id, name: victim.name, avatar: victim.avatar }
+          : null;
+        for (const p of state.players.values()) {
+          if (!victim || p.id !== victim.id) {
+            p.score += 300;
+          }
+        }
+        state.bomb.timerHandle = null;
+        broadcastState();
+      }, durationSec * 1000);
+
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/bomb/reset') {
+      if (state.bomb.timerHandle) {
+        clearTimeout(state.bomb.timerHandle);
+        state.bomb.timerHandle = null;
+      }
+      state.bomb.phase = 'idle';
+      state.bomb.holderId = null;
+      state.bomb.explodeAt = 0;
+      state.bomb.passLog = [];
+      state.bomb.victim = null;
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Race start / reset
+    if (req.method === 'POST' && pathname === '/api/host/race/start') {
+      if (state.players.size < 1) {
+        return sendJson(res, 400, { error: 'ต้องมีผู้เล่นอย่างน้อย 1 คนในห้อง!' });
+      }
+      state.race.phase = 'racing';
+      state.race.progress.clear();
+      state.race.finishOrder = [];
+      state.race.feed = ['🏁 ออกตัวแล้ว! รัวปุ่มวิ่ง + กดกันซีนได้เลย!'];
+      for (const p of state.players.values()) {
+        state.race.progress.set(p.id, {
+          pos: 0,
+          taps: 0,
+          boostUntil: 0,
+          stunUntil: 0,
+          saboCooldownUntil: Date.now() + 2000
+        });
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/race/reset') {
+      state.race.phase = 'idle';
+      state.race.progress.clear();
+      state.race.finishOrder = [];
+      state.race.feed = [];
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Reset all scores
+    if (req.method === 'POST' && pathname === '/api/host/reset-scores') {
+      for (const p of state.players.values()) {
+        p.score = 0;
+        p.bingoWon = false;
+      }
+      state.quiz.phase = 'idle';
+      state.quiz.currentIndex = -1;
+      state.quiz.answers.clear();
+      state.vote.phase = 'idle';
+      state.vote.currentIndex = -1;
+      state.vote.votes.clear();
+      if (state.bomb.timerHandle) {
+        clearTimeout(state.bomb.timerHandle);
+        state.bomb.timerHandle = null;
+      }
+      state.bomb.phase = 'idle';
+      state.bomb.holderId = null;
+      state.bomb.passLog = [];
+      state.bomb.victim = null;
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Static assets
+    return serveStatic(pathname, res);
+  } catch (err) {
+    console.error(err);
+    return sendJson(res, 500, { error: 'Internal server error' });
+  }
+});
+
+// Keep SSE connections alive on mobile networks
+setInterval(() => {
+  for (const res of sseClients) {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}, 25000);
+
+server.listen(PORT, '0.0.0.0', () => {
+  const lanIp = getLanIp();
+  console.log(`\n🎉 I24 Party Games Server is running!`);
+  console.log(`🖥️  Host Screen (Big Screen): http://localhost:${PORT}/?role=host`);
+  console.log(`📱 Mobile Join (Same Wi-Fi): http://${lanIp}:${PORT}/?role=player\n`);
+});

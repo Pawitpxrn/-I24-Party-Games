@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎄 I24 Party Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Mali:wght@500;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Christmas String Lights Garland -->
+  <div class="xmas-lights" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">🎄</div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1 class="brand-title">I24 Party Games</h1>
+            <span class="badge-lime" id="connection-status">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="connection-text">LIVE • XMAS</span>
+            </span>
+          </div>
+          <p class="brand-sub" id="role-subtitle">กำลังเชื่อมต่อ...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-utility btn-sm" id="switch-role-btn">สลับโหมด Host / มือถือ</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-root" class="app-shell">
+    <!-- Role Landing -->
+    <section id="view-landing" class="landing-grid" hidden>
+      <article class="surface-card hero-card">
+        <span class="mono-tag">ROOM #i24-2027 • READY</span>
+        <h2>เลือกบทบาทของคุณเพื่อเริ่มปาร์ตี้</h2>
+        <p class="muted">เปิดหน้าจอ <strong>Host</strong> ขึ้นโปรเจกเตอร์ แล้วให้เพื่อนๆ สแกน QR Code จากมือถือเข้ามาเล่นพร้อมกันได้เลย</p>
+        <div class="role-buttons">
+          <button type="button" class="btn btn-primary btn-lg" id="choose-host-btn">
+            🖥️ เปิดเป็นหน้าจอ Host (จอใหญ่)
+          </button>
+          <button type="button" class="btn btn-secondary btn-lg" id="choose-player-btn">
+            📱 เข้าเล่นผ่านมือถือ (Player)
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- HOST VIEW -->
+    <section id="view-host" class="host-layout" hidden>
+      <nav class="host-nav" aria-label="ควบคุมเกมของ Host">
+        <div class="mode-tabs" role="tablist" aria-label="โหมดเกมปาร์ตี้">
+          <button type="button" class="tab-btn" data-mode="lobby">Lobby &amp; QR</button>
+          <button type="button" class="tab-btn" data-mode="bingo">🎱 i24 Bingo</button>
+          <button type="button" class="tab-btn" data-mode="quiz">⚡ ทายคำกวนๆ</button>
+          <button type="button" class="tab-btn" data-mode="vote">⚖️ เสียงข้างมาก</button>
+          <button type="button" class="tab-btn" data-mode="bomb">💣 ระเบิดเวลา</button>
+          <button type="button" class="tab-btn" data-mode="race">🏁 วิ่งแข่งสัตว์</button>
+        </div>
+        <div class="host-meta">
+          <span class="pill-count">👥 <strong id="host-player-count">0</strong> คนออนไลน์</span>
+          <button type="button" class="btn btn-utility btn-sm" id="open-custom-dialog-btn">➕ เพิ่มคำ / คำถาม</button>
+          <button type="button" class="btn btn-utility btn-sm" id="reset-scores-btn">↺ รีเซ็ตห้อง</button>
+        </div>
+      </nav>
+
+      <!-- Command Status Strip -->
+      <div class="status-strip">
+        <div class="status-strip-left">
+          <span class="mono-tag">ROOM #I24-PARTY</span>
+          <span class="strip-title">I24 Party Games — พร้อมซิงค์ทุกเครื่องแบบเรียลไทม์</span>
+        </div>
+        <span class="muted small-note">Projector + Mobile Sync</span>
+      </div>
+
+      <!-- Host: Lobby -->
+      <section id="host-lobby" class="host-panel" hidden>
+        <div class="lobby-grid">
+          <article class="surface-card qr-card">
+            <div class="qr-card-head">
+              <div class="qr-card-meta">
+                <span class="mono-label">MOBILE JOIN TERMINAL</span>
+                <span class="badge-lime">OPEN</span>
+              </div>
+              <h2>สแกน QR Code เพื่อเข้าเล่นบนมือถือ</h2>
+              <p class="muted small-note">เปิดกล้องมือถือหรือ LINE สแกนแล้วตั้งชื่อเล่นทีมของคุณ</p>
+            </div>
+
+            <div class="qr-stage">
+              <span class="corner tl" aria-hidden="true"></span>
+              <span class="corner tr" aria-hidden="true"></span>
+              <span class="corner bl" aria-hidden="true"></span>
+              <span class="corner br" aria-hidden="true"></span>
+              <div class="qr-frame">
+                <img id="host-qr-img" src="/api/qr" alt="QR Code สำหรับสแกนเข้าเล่นเกมบนมือถือ" width="220" height="220">
+              </div>
+              <span class="mono-sub">สแกนเพื่อรับการ์ดบิงโก &amp; รีโมทตอบคำถาม</span>
+            </div>
+
+            <div class="join-url-box">
+              <span class="small-note muted">ลิงก์เข้าห้องโดยตรง</span>
+              <code id="host-join-url">กำลังโหลด...</code>
+            </div>
+            <div class="qr-winter-banner-wrap" aria-hidden="true">
+              <img src="/qr-winter-banner.jpg" alt="" class="qr-winter-banner" width="800" height="220">
+            </div>
+          </article>
+
+          <article class="surface-card players-card">
+            <div class="card-head">
+              <div class="card-head-left">
+                <h2>ผู้เล่นที่เข้าร่วมแล้ว</h2>
+                <span class="badge-soft">Waiting in Lobby</span>
+              </div>
+            </div>
+            <ul id="host-players-list" class="players-grid" aria-live="polite"></ul>
+            <footer class="lobby-footer">
+              <div class="lobby-footer-head">
+                <span>เลือกโหมดเพื่อเริ่มเกมทันที</span>
+                <span class="mono-label">พร้อมซิงค์ทุกเครื่อง</span>
+              </div>
+              <div class="lobby-cta xmas-cards-grid">
+                <button type="button" class="cta-tile xmas-card card-yellow" id="start-bingo-from-lobby">
+                  <span class="xmas-pin pin-red" aria-hidden="true"></span>
+                  <div class="xmas-card-icon">🎱</div>
+                  <strong>i24 Bingo</strong>
+                  <span class="xmas-card-desc">สุ่มคำศัพท์ไอที 5×5</span>
+                  <span class="xmas-pill-btn">เริ่มเล่น Bingo</span>
+                </button>
+                <button type="button" class="cta-tile xmas-card card-blue" id="start-quiz-from-lobby">
+                  <span class="xmas-pin pin-green" aria-hidden="true"></span>
+                  <div class="xmas-card-icon">⚡</div>
+                  <strong>ทายคำกวนๆ</strong>
+                  <span class="xmas-card-desc">ตอบไวชิงคะแนน</span>
+                  <span class="xmas-pill-btn">เปิดควิซสด</span>
+                </button>
+                <button type="button" class="cta-tile xmas-card card-pink" id="start-vote-from-lobby">
+                  <span class="xmas-pin pin-gold" aria-hidden="true"></span>
+                  <div class="xmas-card-icon">⚖️</div>
+                  <strong>เสียงข้างมาก</strong>
+                  <span class="xmas-card-desc">ทายใจคนทั้งห้อง!</span>
+                  <span class="xmas-pill-btn">เปิดเสียงข้างมาก</span>
+                </button>
+                <button type="button" class="cta-tile xmas-card card-green" id="start-bomb-from-lobby">
+                  <span class="xmas-pin pin-red" aria-hidden="true"></span>
+                  <div class="xmas-card-icon">💣</div>
+                  <strong>ระเบิด Prod Bug</strong>
+                  <span class="xmas-card-desc">โยนหนีให้ทันก่อนบึ้ม</span>
+                  <span class="xmas-pill-btn">ปล่อยระเบิด</span>
+                </button>
+                <button type="button" class="cta-tile xmas-card card-orange" id="start-race-from-lobby">
+                  <span class="xmas-pin pin-green" aria-hidden="true"></span>
+                  <div class="xmas-card-icon">🏁</div>
+                  <strong>วิ่งแข่งสัตว์</strong>
+                  <span class="xmas-card-desc">กดรัว + กันซีนเพื่อน!</span>
+                  <span class="xmas-pill-btn">เปิดแข่งวิ่งสัตว์</span>
+                </button>
+              </div>
+            </footer>
+          </article>
+        </div>
+      </section>
+
+      <!-- Host: Bingo -->
+      <section id="host-bingo" class="host-panel" hidden>
+        <div class="bingo-host-grid">
+          <article class="surface-card draw-stage">
+            <div class="card-head">
+              <h2>i24 Buzzword Bingo</h2>
+              <span class="mono-tag">สุ่มแล้ว <strong id="bingo-drawn-count">0</strong> / <span id="bingo-total-count">36</span></span>
+            </div>
+            <div class="current-call-box" aria-live="polite">
+              <span class="mono-label">CURRENT CALL // คำที่ออกล่าสุด</span>
+              <p class="call-word" id="host-bingo-current">กดปุ่ม "สุ่มคำถัดไป" เพื่อเริ่ม!</p>
+            </div>
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-bingo-draw-btn">🎲 สุ่มคำถัดไป</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="group-label">จัดการรอบ:</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-bingo-reset-btn">🔁 เริ่มรอบใหม่ (แจกการ์ดใหม่)</button>
+              </div>
+            </div>
+            <div id="host-bingo-winners" class="winners-banner" hidden aria-live="assertive"></div>
+          </article>
+
+          <article class="surface-card history-stage">
+            <h2>ประวัติคำที่ออกแล้ว</h2>
+            <ul id="host-bingo-history" class="history-chips"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- Host: Quiz -->
+      <section id="host-quiz" class="host-panel" hidden>
+        <div class="quiz-host-grid">
+          <article class="surface-card quiz-stage">
+            <div class="quiz-stage-head">
+              <span class="category-badge" id="host-quiz-category">ทายคำกวนๆ ปั่นๆ</span>
+              <span class="mono-tag" id="host-quiz-progress">ข้อ 0 / 0</span>
+              <span class="timer-pill" id="host-quiz-timer">⏱️ 20s</span>
+            </div>
+
+            <div class="quiz-prompt-box">
+              <p class="quiz-prompt" id="host-quiz-prompt">กด "เริ่มข้อแรก" เพื่อเปิดคำถามบนจอมือถือทุกคน!</p>
+            </div>
+
+            <div id="host-quiz-choices" class="host-choices-grid"></div>
+
+            <div id="host-quiz-explanation" class="explanation-box" hidden></div>
+
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-quiz-next-btn">▶️ เริ่มข้อแรก / ข้อถัดไป</button>
+                <button type="button" class="btn btn-reveal btn-lg btn-full" id="host-quiz-reveal-btn" hidden>👀 เฉลยคำตอบ</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="muted" id="host-quiz-answered">ตอบแล้ว: 0 คน</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-quiz-restart-btn">🔁 กลับไปเริ่มข้อ 1</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card leaderboard-card">
+            <h2>🏆 Leaderboard</h2>
+            <ol id="host-leaderboard" class="leaderboard-list"></ol>
+          </article>
+        </div>
+      </section>
+
+      <!-- Host: Vote (Majority Rules) -->
+      <section id="host-vote" class="host-panel" hidden>
+        <div class="quiz-host-grid">
+          <article class="surface-card">
+            <div class="quiz-stage-head">
+              <span class="category-badge">⚖️ เกมเสียงข้างมาก</span>
+              <span class="mono-tag" id="host-vote-progress">ข้อ 0 / 0</span>
+            </div>
+            <div class="quiz-prompt-box">
+              <p class="quiz-prompt" id="host-vote-prompt">กด "เริ่มข้อแรก" เพื่อเปิดโหวต A vs B บนมือถือทุกคน!</p>
+            </div>
+            <div id="host-vote-results" class="majority-split"></div>
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-vote-next-btn">▶️ เริ่มข้อแรก / ข้อถัดไป</button>
+                <button type="button" class="btn btn-reveal btn-lg btn-full" id="host-vote-reveal-btn" hidden>⚖️ เฉลยเสียงข้างมาก</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="muted" id="host-vote-count">เลือกแล้ว: 0 คน</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-vote-restart-btn">🔁 กลับไปเริ่มข้อ 1</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <h2>🏆 Leaderboard</h2>
+            <p class="muted small-note">ใครอยู่ฝั่งเดียวกับเสียงข้างมากในห้องรับ +250 คะแนน!</p>
+            <ol id="host-vote-leaderboard" class="leaderboard-list"></ol>
+          </article>
+        </div>
+      </section>
+
+      <!-- Host: Bomb (Hot Potato Prod Bug) -->
+      <section id="host-bomb" class="host-panel" hidden>
+        <div class="bingo-host-grid">
+          <article class="surface-card">
+            <div class="card-head">
+              <h2>💣 ระเบิดเวลา Prod Bug</h2>
+              <span class="timer-pill" id="host-bomb-timer">⏱️ พร้อมปล่อย</span>
+            </div>
+            <div class="current-call-box bomb-stage" id="host-bomb-stage" aria-live="polite">
+              <span class="mono-label">ACTIVE BUG HOLDER</span>
+              <p class="call-word" id="host-bomb-status">กด "ปล่อยระเบิด Bug!" เพื่อสุ่มโยนให้คนแรก</p>
+            </div>
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-secondary btn-lg btn-full" id="host-bomb-start-btn">💣 ปล่อยระเบิด Bug!</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="group-label">ผู้รอดชีวิตทุกคนรับ +300 คะแนน</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-bomb-reset-btn">🔁 รีเซ็ตรอบ</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <h2>📜 ประวัติการโยนระเบิด</h2>
+            <ul id="host-bomb-log" class="history-chips"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- Host: Animal Race -->
+      <section id="host-race" class="host-panel" hidden>
+        <div class="bingo-host-grid">
+          <article class="surface-card">
+            <div class="card-head">
+              <h2>🏁 วิ่งแข่งสัตว์ปั่นๆ (Sabotage Race)</h2>
+              <span class="badge-lime" id="host-race-status-badge">READY</span>
+            </div>
+            <div id="host-race-track" class="race-track"></div>
+            <div id="host-race-podium" class="winners-banner" hidden></div>
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-primary btn-lg btn-full" id="host-race-start-btn">🏁 ปล่อยตัวนักวิ่ง!</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="group-label">🥇 +500 • 🥈 +300 • 🥉 +150 pts</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-race-reset-btn">🔁 รีเซ็ตสนาม</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <h2>📢 เหตุการณ์ในสนาม</h2>
+            <ul id="host-race-feed" class="history-chips"></ul>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <!-- PLAYER MOBILE VIEW -->
+    <section id="view-player" class="player-layout" hidden>
+      <!-- Join Form -->
+      <article id="player-join-card" class="surface-card join-card" hidden>
+        <span class="mono-tag">MOBILE CONTROLLER</span>
+        <h2>เข้าปาร์ตี้ทีม i24 🎉</h2>
+        <p class="muted">ตั้งชื่อเล่นและเลือก Avatar ของคุณได้เลย</p>
+        <form id="player-join-form" class="stack-form">
+          <label for="player-name-input">ชื่อเล่นของคุณ</label>
+          <input id="player-name-input" type="text" maxlength="24" placeholder="เช่น น้องเดฟ, พี่แอดมิน, กาแฟดำ" required autocomplete="nickname">
+
+          <fieldset class="avatar-picker">
+            <legend>เลือกไอคอนคริสต์มาสประจำตัว</legend>
+            <div class="avatar-grid" id="avatar-grid">
+              <button type="button" class="avatar-opt is-selected" data-avatar="🎅">🎅</button>
+              <button type="button" class="avatar-opt" data-avatar="🦌">🦌</button>
+              <button type="button" class="avatar-opt" data-avatar="☃️">☃️</button>
+              <button type="button" class="avatar-opt" data-avatar="🎄">🎄</button>
+              <button type="button" class="avatar-opt" data-avatar="🎁">🎁</button>
+              <button type="button" class="avatar-opt" data-avatar="🧝">🧝</button>
+              <button type="button" class="avatar-opt" data-avatar="🤶">🤶</button>
+              <button type="button" class="avatar-opt" data-avatar="🔔">🔔</button>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="btn btn-primary btn-lg">เข้าห้องเกมเลย!</button>
+        </form>
+      </article>
+
+      <!-- Active Player Shell -->
+      <div id="player-active" class="player-active" hidden>
+        <div class="player-banner surface-card">
+          <div class="player-identity">
+            <span class="player-avatar-lg" id="p-avatar">🧑‍💻</span>
+            <div>
+              <strong id="p-name">Player</strong>
+              <p class="muted small-note">คะแนนรวม: <strong id="p-score">0</strong></p>
+            </div>
+          </div>
+          <span class="badge-lime" id="p-mode-badge">Lobby</span>
+        </div>
+
+        <!-- Player: Lobby -->
+        <section id="player-lobby" class="surface-card center-card" hidden>
+          <h2>กำลังรอ Host เริ่มเกม... ⏳</h2>
+          <p class="muted">เตรียมนิ้วให้พร้อม ดูหน้าจอใหญ่เพื่อรอเริ่ม Bingo หรือทายคำกวนๆ ได้เลย</p>
+        </section>
+
+        <!-- Player: Bingo -->
+        <section id="player-bingo" class="player-bingo-wrap" hidden>
+          <div class="surface-card current-word-mini">
+            <span class="mono-label">คำล่าสุดจาก HOST (แตะช่องที่ตรงเพื่อติ๊ก)</span>
+            <strong id="p-bingo-current">รอ Host สุ่มคำ...</strong>
+          </div>
+
+          <div id="p-bingo-grid" class="bingo-card-grid" role="grid" aria-label="กระดานบิงโก 5x5"></div>
+
+          <button type="button" class="btn btn-bingo btn-lg" id="p-bingo-claim-btn" disabled>
+            🎉 ครบ 5 ช่องแล้ว กด BINGO!
+          </button>
+          <p class="feedback-text" id="p-bingo-feedback" aria-live="polite"></p>
+        </section>
+
+        <!-- Player: Quiz -->
+        <section id="player-quiz" class="player-quiz-wrap" hidden>
+          <div class="surface-card quiz-mini-status">
+            <span id="p-quiz-category" class="category-badge">Quiz</span>
+            <span id="p-quiz-timer" class="timer-pill">⏱️ --</span>
+          </div>
+
+          <div class="surface-card">
+            <p id="p-quiz-prompt" class="p-quiz-prompt">รอคำถามจาก Host...</p>
+          </div>
+
+          <div id="p-quiz-choices" class="p-choices-grid"></div>
+          <p id="p-quiz-result" class="feedback-text" aria-live="polite"></p>
+        </section>
+
+        <!-- Player: Vote (Majority Rules) -->
+        <section id="player-vote" class="player-quiz-wrap" hidden>
+          <div class="surface-card">
+            <span class="category-badge">⚖️ เกมเสียงข้างมาก</span>
+            <p id="p-vote-prompt" class="p-quiz-prompt" style="margin-top: 0.6rem;">รอ Host เปิดหัวข้อ...</p>
+          </div>
+          <div id="p-vote-targets" class="p-choices-grid"></div>
+          <p id="p-vote-feedback" class="feedback-text" aria-live="polite"></p>
+        </section>
+
+        <!-- Player: Bomb -->
+        <section id="player-bomb" class="player-quiz-wrap" hidden>
+          <div class="surface-card bomb-player-banner" id="p-bomb-banner">
+            <span class="mono-label">💣 PROD BUG ALERT</span>
+            <p id="p-bomb-status" class="p-quiz-prompt">รอ Host ปล่อยระเบิด...</p>
+          </div>
+          <div id="p-bomb-targets" class="vote-targets-grid"></div>
+          <p id="p-bomb-feedback" class="feedback-text" aria-live="polite"></p>
+        </section>
+
+        <!-- Player: Animal Race -->
+        <section id="player-race" class="player-quiz-wrap" hidden>
+          <div class="surface-card">
+            <div class="quiz-stage-head">
+              <span class="category-badge">🏁 วิ่งแข่งสัตว์</span>
+              <span class="mono-tag" id="p-race-pos">0%</span>
+            </div>
+            <div class="race-mini-bar">
+              <div class="race-mini-fill" id="p-race-fill"></div>
+            </div>
+            <p id="p-race-state-text" class="muted small-note">รอ Host กดปล่อยตัว...</p>
+          </div>
+
+          <button type="button" class="btn btn-run btn-lg btn-full" id="p-race-run-btn" disabled>
+            🏃‍♂️ กดรัวเพื่อวิ่ง! (TAP!)
+          </button>
+
+          <div class="race-skills-grid">
+            <button type="button" class="btn btn-reveal" id="p-race-boost-btn" disabled>
+              ☕ โด๊ปกาแฟ x2
+            </button>
+            <button type="button" class="btn btn-secondary" id="p-race-sabo-btn" disabled>
+              🍌 กันซีนตัวนำ (-8%)
+            </button>
+          </div>
+          <p id="p-race-feedback" class="feedback-text" aria-live="polite"></p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog for Adding Custom Words / Questions -->
+  <dialog id="custom-dialog" closedby="any" aria-labelledby="custom-dialog-title">
+    <div class="dialog-header">
+      <h1 id="custom-dialog-title">เพิ่มคำบิงโก / คำถามทีมเรา</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-utility btn-sm" aria-label="ปิดหน้าต่าง">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <form id="add-bingo-word-form" class="stack-form">
+        <label for="new-bingo-word">เพิ่มคำใน i24 Bingo (เช่น ชื่อบอส, ชื่อโปรเจกต์)</label>
+        <div class="inline-form">
+          <input id="new-bingo-word" type="text" maxlength="80" placeholder="เช่น ระบบล่มตอนสิ้นเดือน" required>
+          <button type="submit" class="btn btn-primary">เพิ่มคำ</button>
+        </div>
+      </form>
+
+      <hr class="divider">
+
+      <form id="add-quiz-form" class="stack-form">
+        <label for="new-quiz-prompt">เพิ่มคำถามทายคำกวนๆ</label>
+        <textarea id="new-quiz-prompt" rows="2" maxlength="200" placeholder="พิมพ์คำถามหรืออีโมจิ..." required></textarea>
+        <div class="choices-inputs">
+          <input type="text" class="new-choice" placeholder="ตัวเลือก A" required>
+          <input type="text" class="new-choice" placeholder="ตัวเลือก B" required>
+          <input type="text" class="new-choice" placeholder="ตัวเลือก C" required>
+          <input type="text" class="new-choice" placeholder="ตัวเลือก D" required>
+        </div>
+        <label for="new-quiz-correct">ข้อที่ถูก</label>
+        <select id="new-quiz-correct">
+          <option value="0">A</option>
+          <option value="1">B</option>
+          <option value="2">C</option>
+          <option value="3">D</option>
+        </select>
+        <input id="new-quiz-explain" type="text" maxlength="160" placeholder="คำอธิบายฮาๆ ตอนเฉลย (ไม่บังคับ)">
+        <button type="submit" class="btn btn-secondary">เพิ่มคำถามเข้าเกม</button>
+      </form>
+      <p id="custom-dialog-feedback" class="feedback-text" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

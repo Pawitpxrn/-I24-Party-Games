@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 180" fill="none">
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B4965" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#153B54" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#0F2D42" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="snowBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DCEEFB"/>
+      <stop offset="100%" stop-color="#B9DCF5"/>
+    </linearGradient>
+    <linearGradient id="snowFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6F4FE"/>
+    </linearGradient>
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FEF08A" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#FACC15" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Sky Blend -->
+  <rect width="900" height="180" fill="url(#skyGrad)"/>
+
+  <!-- Stars & Snowflakes -->
+  <g fill="#FEF08A">
+    <circle cx="95" cy="36" r="2.2"/>
+    <circle cx="245" cy="24" r="1.8"/>
+    <circle cx="380" cy="48" r="2.5"/>
+    <circle cx="520" cy="30" r="2"/>
+    <circle cx="660" cy="42" r="2.4"/>
+    <circle cx="790" cy="26" r="2"/>
+    <path d="M165 26l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" opacity="0.9"/>
+    <path d="M585 44l2 4 4.5.6-3.2 3.2.7 4.4-4-2.1-4 2.1.7-4.4-3.2-3.2 4.5-.6z" opacity="0.85"/>
+    <path d="M725 32l2.2 4.5 5 .7-3.6 3.5.8 5-4.4-2.3-4.4 2.3.8-5-3.6-3.5 5-.7z" opacity="0.9"/>
+  </g>
+  <g stroke="#E0F2FE" stroke-width="1.5" stroke-linecap="round" opacity="0.75">
+    <path d="M320 28v10M315 33h10M316.5 29.5l7 7M323.5 29.5l-7 7"/>
+    <path d="M625 22v10M620 27h10M621.5 23.5l7 7M628.5 23.5l-7 7"/>
+    <circle cx="460" cy="24" r="1.5" fill="#FFFFFF" stroke="none"/>
+    <circle cx="495" cy="60" r="1.8" fill="#FFFFFF" stroke="none"/>
+    <circle cx="135" cy="62" r="1.5" fill="#FFFFFF" stroke="none"/>
+    <circle cx="835" cy="54" r="1.8" fill="#FFFFFF" stroke="none"/>
+  </g>
+
+  <!-- Corner String Lights -->
+  <path d="M0 16 Q55 46 130 22" stroke="#334155" stroke-width="1.5" fill="none"/>
+  <circle cx="24" cy="27" r="4" fill="#EF4444"/>
+  <circle cx="52" cy="34" r="4" fill="#22C55E"/>
+  <circle cx="80" cy="33" r="4" fill="#FACC15"/>
+  <circle cx="108" cy="28" r="4" fill="#38BDF8"/>
+
+  <path d="M900 16 Q845 46 770 22" stroke="#334155" stroke-width="1.5" fill="none"/>
+  <circle cx="876" cy="27" r="4" fill="#22C55E"/>
+  <circle cx="848" cy="34" r="4" fill="#EF4444"/>
+  <circle cx="820" cy="33" r="4" fill="#38BDF8"/>
+  <circle cx="792" cy="28" r="4" fill="#FACC15"/>
+
+  <!-- Distant Pine Silhouette -->
+  <g fill="#1D506E" opacity="0.65">
+    <polygon points="365,130 378,94 391,130"/>
+    <polygon points="390,130 406,86 422,130"/>
+    <polygon points="480,130 495,90 510,130"/>
+    <polygon points="508,130 520,98 532,130"/>
+  </g>
+
+  <!-- Flying Santa & Reindeer Sleigh -->
+  <g transform="translate(175, 42)">
+    <!-- Magic dust trail -->
+    <path d="M-25 30 Q-5 36 15 26" stroke="#FEF08A" stroke-width="2" stroke-dasharray="2 4" opacity="0.8"/>
+    <!-- Sleigh -->
+    <path d="M12 22 h28 c4 0 6 4 3 8 h-28 c-4 0 -6 -4 -3 -8z" fill="#DC2626"/>
+    <path d="M8 32 h38 c4 0 6 -3 6 -5" stroke="#FACC15" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <!-- Santa in sleigh -->
+    <circle cx="24" cy="15" r="5" fill="#FDE68A"/>
+    <path d="M19 13 c0 -4 10 -4 10 0z" fill="#DC2626"/>
+    <circle cx="29" cy="10" r="2" fill="#FFFFFF"/>
+    <path d="M20 18 c2 4 8 4 9 0" fill="#FFFFFF"/>
+    <!-- Reins -->
+    <line x1="40" y1="22" x2="88" y2="16" stroke="#FDE68A" stroke-width="1"/>
+    <!-- Reindeer 1 -->
+    <ellipse cx="64" cy="20" rx="8" ry="4.5" fill="#92400E"/>
+    <circle cx="71" cy="15" r="3.5" fill="#92400E"/>
+    <path d="M70 12 l-2 -4 M72 12 l2 -4" stroke="#78350F" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- Reindeer 2 (Rudolph!) -->
+    <ellipse cx="90" cy="16" rx="8" ry="4.5" fill="#B45309"/>
+    <circle cx="97" cy="11" r="3.5" fill="#B45309"/>
+    <circle cx="101" cy="11" r="1.6" fill="#EF4444"/>
+    <path d="M96 8 l-2 -4 M98 8 l2 -4" stroke="#78350F" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Back Rolling Snow Hill -->
+  <path d="M0 132 Q180 108 380 130 T740 122 T900 132 L900 180 L0 180 Z" fill="url(#snowBack)"/>
+
+  <!-- Left Cozy Cottage -->
+  <g transform="translate(46, 98)">
+    <rect x="34" y="-8" width="8" height="16" fill="#991B1B"/>
+    <rect x="4" y="14" width="44" height="28" rx="2" fill="#92400E"/>
+    <polygon points="0,16 26,-4 52,16" fill="#FFFFFF"/>
+    <rect x="12" y="22" width="10" height="10" rx="1" fill="#FDE047"/>
+    <rect x="28" y="22" width="10" height="20" rx="1" fill="#78350F"/>
+    <circle cx="35" cy="32" r="1.5" fill="#FACC15"/>
+  </g>
+
+  <!-- Right Cozy Cottage -->
+  <g transform="translate(804, 100)">
+    <rect x="10" y="-6" width="8" height="14" fill="#991B1B"/>
+    <rect x="4" y="14" width="44" height="28" rx="2" fill="#78350F"/>
+    <polygon points="0,16 26,-4 52,16" fill="#FFFFFF"/>
+    <rect x="10" y="22" width="10" height="10" rx="1" fill="#FDE047"/>
+    <rect x="28" y="22" width="10" height="20" rx="1" fill="#451A03"/>
+  </g>
+
+  <!-- Small Mid Cottage -->
+  <g transform="translate(546, 108)">
+    <rect x="4" y="10" width="32" height="22" rx="2" fill="#92400E"/>
+    <polygon points="0,12 20,-4 40,12" fill="#FFFFFF"/>
+    <rect x="14" y="16" width="12" height="10" rx="1" fill="#FDE047"/>
+  </g>
+
+  <!-- Front Rolling Snow Hill -->
+  <path d="M0 148 Q220 132 450 150 T900 142 L900 180 L0 180 Z" fill="url(#snowFront)"/>
+
+  <!-- Center Decorated Christmas Tree -->
+  <g transform="translate(450, 48)">
+    <circle cx="0" cy="-4" r="14" fill="url(#starGlow)"/>
+    <rect x="-6" y="88" width="12" height="18" fill="#78350F"/>
+    <polygon points="0,24 -36,92 36,92" fill="#15803D"/>
+    <polygon points="0,10 -28,64 28,64" fill="#16A34A"/>
+    <polygon points="0,0 -20,38 20,38" fill="#22C55E"/>
+    <!-- Star -->
+    <path d="M0 -12 l3 6 6.5 1 -4.7 4.5 1.1 6.5 -5.9-3.1 -5.9 3.1 1.1-6.5 -4.7-4.5 6.5-1z" fill="#FACC15"/>
+    <!-- Ornaments -->
+    <circle cx="-10" cy="30" r="3" fill="#EF4444"/>
+    <circle cx="12" cy="46" r="3.2" fill="#FACC15"/>
+    <circle cx="-16" cy="58" r="3.2" fill="#38BDF8"/>
+    <circle cx="8" cy="74" r="3.5" fill="#EF4444"/>
+    <circle cx="-18" cy="80" r="3.5" fill="#FACC15"/>
+    <circle cx="20" cy="82" r="3" fill="#F472B6"/>
+    <!-- Gift Boxes under tree -->
+    <rect x="-32" y="92" width="16" height="14" rx="2" fill="#EF4444"/>
+    <rect x="-25" y="92" width="3" height="14" fill="#FACC15"/>
+    <rect x="16" y="90" width="18" height="16" rx="2" fill="#2563EB"/>
+    <rect x="24" y="90" width="3" height="16" fill="#FFFFFF"/>
+    <rect x="-4" y="94" width="14" height="12" rx="2" fill="#10B981"/>
+    <rect x="2" y="94" width="3" height="12" fill="#FEF08A"/>
+  </g>
+
+  <!-- Cheerful Snowman -->
+  <g transform="translate(650, 96)">
+    <circle cx="0" cy="44" r="15" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="0" cy="24" r="11" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="0" cy="8" r="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <!-- Top Hat -->
+    <rect x="-9" y="0" width="18" height="3" rx="1" fill="#1E293B"/>
+    <rect x="-6" y="-9" width="12" height="10" rx="1" fill="#1E293B"/>
+    <rect x="-6" y="-2" width="12" height="2.5" fill="#EF4444"/>
+    <!-- Face & Scarf -->
+    <circle cx="-3" cy="6" r="1.2" fill="#1E293B"/>
+    <circle cx="3" cy="6" r="1.2" fill="#1E293B"/>
+    <polygon points="0,8 8,9.5 0,11" fill="#F97316"/>
+    <rect x="-8" y="14" width="16" height="4.5" rx="2" fill="#EF4444"/>
+    <rect x="2" y="17" width="4" height="10" rx="1.5" fill="#DC2626"/>
+    <!-- Arms -->
+    <path d="M-10 22 l-12 -8 M10 22 l12 -8" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Waving Santa Claus -->
+  <g transform="translate(742, 96)">
+    <!-- Boots -->
+    <rect x="-9" y="48" width="7" height="6" rx="2" fill="#1E293B"/>
+    <rect x="2" y="48" width="7" height="6" rx="2" fill="#1E293B"/>
+    <!-- Suit -->
+    <rect x="-12" y="20" width="24" height="30" rx="6" fill="#DC2626"/>
+    <rect x="-12" y="34" width="24" height="4.5" fill="#1E293B"/>
+    <rect x="-3" y="33.5" width="6" height="5.5" rx="1" fill="#FACC15"/>
+    <!-- Gift Sack -->
+    <circle cx="16" cy="30" r="10" fill="#B45309"/>
+    <!-- Head & Beard -->
+    <circle cx="0" cy="11" r="9" fill="#FDE68A"/>
+    <path d="M-9 12 c0 10 18 10 18 0 c-4 2 -14 2 -18 0z" fill="#FFFFFF"/>
+    <path d="M-9 8 c0 -8 18 -8 18 0z" fill="#DC2626"/>
+    <rect x="-10" y="6" width="20" height="4" rx="2" fill="#FFFFFF"/>
+    <circle cx="7" cy="2" r="2.8" fill="#FFFFFF"/>
+    <circle cx="-3" cy="9" r="1.2" fill="#1E293B"/>
+    <circle cx="3" cy="9" r="1.2" fill="#1E293B"/>
+    <!-- Waving Arm -->
+    <path d="M-11 24 l-10 -8" stroke="#DC2626" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="-22" cy="15" r="3.5" fill="#16A34A"/>
+  </g>
+
+  <!-- Holly Corners -->
+  <g transform="translate(10, 152)">
+    <ellipse cx="10" cy="10" rx="10" ry="5" transform="rotate(-25 10 10)" fill="#15803D"/>
+    <ellipse cx="20" cy="14" rx="10" ry="5" transform="rotate(20 20 14)" fill="#16A34A"/>
+    <circle cx="14" cy="12" r="3.5" fill="#EF4444"/>
+    <circle cx="18" cy="16" r="3" fill="#DC2626"/>
+  </g>
+  <g transform="translate(860, 152)">
+    <ellipse cx="18" cy="10" rx="10" ry="5" transform="rotate(25 18 10)" fill="#15803D"/>
+    <ellipse cx="8" cy="14" rx="10" ry="5" transform="rotate(-20 8 14)" fill="#16A34A"/>
+    <circle cx="14" cy="12" r="3.5" fill="#EF4444"/>
+    <circle cx="10" cy="16" r="3" fill="#DC2626"/>
+  </g>
+</svg>
