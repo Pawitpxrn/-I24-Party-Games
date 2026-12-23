@@ -87,7 +87,8 @@ const state = {
     words: [...DEFAULT_BINGO_WORDS],
     drawnWords: [],
     currentWord: null,
-    winners: [] // { playerId, name, avatar, time }
+    winners: [], // { playerId, name, avatar, time }
+    maxWinners: 3
   },
   quiz: {
     questions: DEFAULT_QUIZ_QUESTIONS.map((q) => ({ ...q, choices: [...q.choices] })),
@@ -190,7 +191,8 @@ function getPublicState() {
       words: state.bingo.words,
       drawnWords: state.bingo.drawnWords,
       currentWord: state.bingo.currentWord,
-      winners: state.bingo.winners
+      winners: state.bingo.winners,
+      maxWinners: state.bingo.maxWinners
     },
     quiz: {
       totalQuestions: state.quiz.questions.length,
@@ -483,6 +485,9 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'มีบางช่องที่ Host ยังไม่ได้สุ่มออกนะ อย่าแอบโกงสิ! 👀' });
       }
       if (!player.bingoWon) {
+        if (state.bingo.winners.length >= state.bingo.maxWinners) {
+          return sendJson(res, 400, { error: 'ครบผู้ชนะ BINGO 3 คนแล้ว! รอรอบใหม่นะ 🎉' });
+        }
         player.bingoWon = true;
         player.score += 1000;
         state.bingo.winners.push({
@@ -702,6 +707,9 @@ const server = http.createServer(async (req, res) => {
 
     // Host: Bingo draw next word
     if (req.method === 'POST' && pathname === '/api/host/bingo/draw') {
+      if (state.bingo.winners.length >= state.bingo.maxWinners) {
+        return sendJson(res, 400, { error: 'ครบผู้ชนะ BINGO 3 คนแล้ว! กดเริ่มรอบใหม่ได้เลย 🎉' });
+      }
       const drawnSet = new Set(state.bingo.drawnWords);
       const remaining = state.bingo.words.filter((w) => !drawnSet.has(w));
       if (remaining.length === 0) {

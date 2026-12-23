@@ -329,9 +329,13 @@
     }
 
     const winnersBox = $('host-bingo-winners');
+    const bingoMaxWinners = bingo.maxWinners || 3;
+    const bingoFull = bingo.winners.length >= bingoMaxWinners;
+    $('host-bingo-draw-btn').disabled = bingoFull;
     if (bingo.winners.length > 0) {
       winnersBox.hidden = false;
-      winnersBox.textContent = `🎉 BINGO WINNERS: ${bingo.winners.map((w) => `${w.avatar} ${w.name} (${w.time})`).join(' • ')}`;
+      const listText = bingo.winners.map((w, idx) => `#${idx + 1} ${w.avatar} ${w.name} (${w.time})`).join(' • ');
+      winnersBox.textContent = `🎉 ผู้ชนะ BINGO (${bingo.winners.length}/${bingoMaxWinners}): ${listText}${bingoFull ? ' — ครบ 3 คนแล้ว!' : ''}`;
       if (bingo.winners.length > prevWinnerCount) {
         launchConfetti();
       }
@@ -746,8 +750,16 @@
       });
 
       const claimBtn = $('p-bingo-claim-btn');
-      claimBtn.disabled = !playerState.hasBingoLine || playerState.bingoWon;
-      claimBtn.textContent = playerState.bingoWon ? '🏆 คุณ BINGO แล้ว!' : '🎉 ครบ 4 ช่องเรียงกันแล้ว กด BINGO!';
+      const maxWinners = (serverState && serverState.bingo && serverState.bingo.maxWinners) || 3;
+      const bingoFull = Boolean(serverState && serverState.bingo && serverState.bingo.winners.length >= maxWinners);
+      claimBtn.disabled = !playerState.hasBingoLine || playerState.bingoWon || bingoFull;
+      if (playerState.bingoWon) {
+        claimBtn.textContent = '🏆 คุณ BINGO แล้ว!';
+      } else if (bingoFull) {
+        claimBtn.textContent = `ครบผู้ชนะ BINGO ${maxWinners} คนแล้ว 🎉`;
+      } else {
+        claimBtn.textContent = '🎉 ครบ 4 ช่องเรียงกันแล้ว กด BINGO!';
+      }
     }
 
     // Player Quiz
