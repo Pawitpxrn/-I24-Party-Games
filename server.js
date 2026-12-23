@@ -117,6 +117,14 @@ const state = {
     progress: new Map(), // playerId -> { pos: number, taps: number, boostUntil: number, stunUntil: number, saboCooldownUntil: number, finishOrder: number | null }
     finishOrder: [], // array of { id, name, avatar, rank, points }
     feed: [] // latest race events (sabotage, boost, finish)
+  },
+  lucky: {
+    currentWinner: null, // { id, name, avatar, prize, time }
+    winners: [],
+    drawId: null,
+    prize: null,
+    revealAt: 0,
+    timerHandle: null
   }
 };
 
@@ -227,7 +235,18 @@ function getPublicState() {
       }),
       finishOrder: state.race.finishOrder,
       feed: state.race.feed.slice(-6)
-    }
+    },
+    lucky: (() => {
+      const isDrawing = Boolean(state.lucky.revealAt && Date.now() < state.lucky.revealAt);
+      return {
+        isDrawing,
+        drawId: state.lucky.drawId,
+        prize: state.lucky.prize,
+        revealAt: state.lucky.revealAt,
+        currentWinner: isDrawing ? null : state.lucky.currentWinner,
+        winners: isDrawing ? state.lucky.winners.slice(0, -1) : state.lucky.winners
+      };
+    })()
   };
 }
 
@@ -661,7 +680,7 @@ const server = http.createServer(async (req, res) => {
     // Host: select upcoming game (without starting it yet)
     if (req.method === 'POST' && pathname === '/api/host/select-game') {
       const body = await parseJsonBody(req);
-      if (!['bingo', 'quiz', 'vote', 'bomb', 'race'].includes(body.game)) {
+      if (!['bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky'].includes(body.game)) {
         return sendJson(res, 400, { error: 'Invalid game' });
       }
       state.selectedGame = body.game;
@@ -673,7 +692,7 @@ const server = http.createServer(async (req, res) => {
     // Host: change mode
     if (req.method === 'POST' && pathname === '/api/host/mode') {
       const body = await parseJsonBody(req);
-      if (!['lobby', 'bingo', 'quiz', 'vote', 'bomb', 'race'].includes(body.mode)) {
+      if (!['lobby', 'bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky'].includes(body.mode)) {
         return sendJson(res, 400, { error: 'Invalid mode' });
       }
       state.mode = body.mode;
@@ -927,6 +946,81 @@ const server = http.createServer(async (req, res) => {
       state.race.progress.clear();
       state.race.finishOrder = [];
       state.race.feed = [];
+      if (state.lucky.timerHandle) {
+        clearTimeout(state.lucky.timerHandle);
+        state.lucky.timerHandle = null;
+      }
+      state.lucky.currentWinner = null;
+      state.lucky.winners = [];
+      state.lucky.drawId = null;
+      state.lucky.prize = null;
+      state.lucky.revealAt = 0;
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Lucky Draw
+    if (req.method === 'POST' && pathname === '/api/host/lucky/draw') {
+      const body = await parseJsonBody(req);
+      const prize = (typeof body.prize === 'string' && body.prize.trim()) || '🎁 ของรางวัลพิเศษ';
+      const excludeWinners = body.excludeWinners !== false;
+      const wonIds = new Set(state.lucky.winners.map((w) => w.id));
+      const allPlayers = Array.from(state.players.values());
+      const pool = excludeWinners ? allPlayers.filter((p) => !wonIds.has(p.id)) : allPlayers;
+
+      if (state.lucky.revealAt && Date.now() < state.lucky.revealAt) {
+        return sendJson(res, 400, { error: 'กำลังสุ่มรางวัลอยู่ รอสักครู่นะ!' });
+      }
+      if (allPlayers.length === 0) {
+        return sendJson(res, 400, { error: 'ยังไม่มีผู้เล่นในห้องเลย! ให้เพื่อนสแกน QR เข้ามาก่อนนะ' });
+      }
+      if (pool.length === 0) {
+        return sendJson(res, 400, { error: 'ทุกคนในห้องได้รางวัลครบแล้ว! กด "ล้างรายชื่อผู้โชคดี" เพื่อสุ่มใหม่ได้' });
+      }
+
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      const winner = {
+        id: picked.id,
+        name: picked.name,
+        avatar: picked.avatar,
+        prize: prize.slice(0, 60),
+        time: new Date().toLocaleTimeString('th-TH', { hour12: false })
+      };
+      if (state.lucky.timerHandle) {
+        clearTimeout(state.lucky.timerHandle);
+        state.lucky.timerHandle = null;
+      }
+      const drawDurationMs = 13000;
+      state.lucky.drawId = Date.now();
+      state.lucky.prize = winner.prize;
+      state.lucky.revealAt = Date.now() + drawDurationMs;
+      state.lucky.currentWinner = winner;
+      state.lucky.winners.push(winner);
+      state.lucky.timerHandle = setTimeout(() => {
+        state.lucky.timerHandle = null;
+        broadcastState();
+      }, drawDurationMs + 50);
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/lucky/reset') {
+      if (state.lucky.timerHandle) {
+        clearTimeout(state.lucky.timerHandle);
+        state.lucky.timerHandle = null;
+      }
+      if (state.lucky.timerHandle) {
+        clearTimeout(state.lucky.timerHandle);
+        state.lucky.timerHandle = null;
+      }
+      state.lucky.currentWinner = null;
+      state.lucky.winners = [];
+      state.lucky.drawId = null;
+      state.lucky.prize = null;
+      state.lucky.revealAt = 0;
+      state.lucky.drawId = null;
+      state.lucky.prize = null;
+      state.lucky.revealAt = 0;
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
     }
@@ -957,6 +1051,15 @@ const server = http.createServer(async (req, res) => {
       state.race.progress.clear();
       state.race.finishOrder = [];
       state.race.feed = [];
+      if (state.lucky.timerHandle) {
+        clearTimeout(state.lucky.timerHandle);
+        state.lucky.timerHandle = null;
+      }
+      state.lucky.currentWinner = null;
+      state.lucky.winners = [];
+      state.lucky.drawId = null;
+      state.lucky.prize = null;
+      state.lucky.revealAt = 0;
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
     }

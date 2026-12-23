@@ -31,8 +31,20 @@
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button type="button" class="btn btn-utility btn-sm" id="switch-role-btn">สลับโหมด Host / มือถือ</button>
+      <div class="mode-tabs" id="host-topbar-tabs" role="tablist" aria-label="ขั้นตอนของ Host" hidden>
+        <button type="button" class="tab-btn" data-host-step="select">🎮 เลือกเกม</button>
+        <button type="button" class="tab-btn" data-host-step="qr">📱 หน้า QR เข้าห้อง</button>
+        <button type="button" class="tab-btn" data-host-step="play">▶ หน้าเกม</button>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-actions" id="host-topbar-actions" hidden>
+          <span class="pill-count pill-count-lg">👥 <strong id="host-player-count">0</strong> คนออนไลน์</span>
+          <button type="button" class="btn btn-utility btn-icon" id="open-custom-dialog-btn" title="ตั้งค่าคำ / คำถาม" aria-label="ตั้งค่าคำ / คำถาม">⚙️</button>
+          <button type="button" class="btn btn-utility btn-sm" id="reset-scores-btn">↺ รีเซ็ตห้อง</button>
+        </div>
+        <button type="button" class="btn btn-utility btn-icon" id="open-fair-dialog-btn" title="ประกาศความโปร่งใส" aria-label="ประกาศความโปร่งใส">🛡️</button>
+        <button type="button" class="btn btn-utility btn-icon" id="open-rules-dialog-btn" title="กติกาการเล่น" aria-label="กติกาการเล่น">📜</button>
       </div>
     </div>
   </header>
@@ -57,27 +69,6 @@
 
     <!-- HOST VIEW -->
     <section id="view-host" class="host-layout" hidden>
-      <nav class="host-nav" aria-label="ควบคุมเกมของ Host">
-        <div class="mode-tabs" role="tablist" aria-label="ขั้นตอนของ Host">
-          <button type="button" class="tab-btn" data-host-step="select">🎮 เลือกเกม</button>
-          <button type="button" class="tab-btn" data-host-step="qr">📱 หน้า QR เข้าห้อง</button>
-          <button type="button" class="tab-btn" data-host-step="play">▶ หน้าเกม</button>
-        </div>
-        <div class="host-meta">
-          <span class="pill-count">👥 <strong id="host-player-count">0</strong> คนออนไลน์</span>
-          <button type="button" class="btn btn-utility btn-sm" id="open-custom-dialog-btn">➕ เพิ่มคำ / คำถาม</button>
-          <button type="button" class="btn btn-utility btn-sm" id="reset-scores-btn">↺ รีเซ็ตห้อง</button>
-        </div>
-      </nav>
-
-      <!-- Command Status Strip -->
-      <div class="status-strip">
-        <div class="status-strip-left">
-          <span class="mono-tag">ROOM #I24-PARTY</span>
-          <span class="strip-title">I24 Party Games — พร้อมซิงค์ทุกเครื่องแบบเรียลไทม์</span>
-        </div>
-        <span class="muted small-note">Projector + Mobile Sync</span>
-      </div>
 
       <!-- Host Step 1: Select Game (Before QR) -->
       <section id="host-select" class="host-panel" hidden>
@@ -123,6 +114,13 @@
               <div class="xmas-card-icon">🏁</div>
               <strong>วิ่งแข่งสัตว์</strong>
               <span class="xmas-card-desc">กดรัว + กันซีนเพื่อน!</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
+            <button type="button" class="cta-tile xmas-card card-red" id="start-lucky-from-lobby">
+              <span class="xmas-pin pin-gold" aria-hidden="true"></span>
+              <div class="xmas-card-icon">🎁</div>
+              <strong>Lucky Draw</strong>
+              <span class="xmas-card-desc">สุ่มผู้โชคดีจากในห้อง</span>
               <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
             </button>
           </div>
@@ -341,6 +339,47 @@
           </div>
         </article>
       </section>
+
+      <!-- Host: Lucky Draw -->
+      <section id="host-lucky" class="host-panel" hidden>
+        <div class="bingo-host-grid">
+          <article class="surface-card">
+            <div class="card-head">
+              <h2>🎁 Lucky Draw สุ่มผู้โชคดี</h2>
+              <span class="badge-lime" id="host-lucky-pool-badge">ผู้มีสิทธิ์ 0 คน</span>
+            </div>
+
+            <div class="lucky-controls-row">
+              <input id="host-lucky-prize" type="text" maxlength="60" placeholder="ชื่อของรางวัล (เช่น Gift Voucher, รางวัลใหญ่)">
+              <label class="lucky-check">
+                <input type="checkbox" id="host-lucky-exclude" checked>
+                <span>ไม่สุ่มซ้ำคนที่ได้แล้ว</span>
+              </label>
+            </div>
+
+            <div class="lucky-slot-stage" id="host-lucky-stage" aria-live="polite">
+              <span class="mono-label" id="host-lucky-prize-label">READY TO DRAW</span>
+              <div class="lucky-slot-avatar" id="host-lucky-avatar">🎁</div>
+              <p class="lucky-slot-name" id="host-lucky-name">กดปุ่ม "สุ่มผู้โชคดี!" ด้านล่างได้เลย</p>
+            </div>
+
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-secondary btn-lg btn-full" id="host-lucky-draw-btn">🎁 สุ่มผู้โชคดีเลย!</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="group-label">สุ่มจากรายชื่อทั้งหมดที่สแกนเข้าห้อง</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-lucky-reset-btn">🔁 ล้างรายชื่อผู้โชคดี</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <h2>🏆 ผู้โชคดีที่ได้รับรางวัลแล้ว</h2>
+            <ul id="host-lucky-winners" class="leaderboard-list"></ul>
+          </article>
+        </div>
+      </section>
     </section>
 
     <!-- PLAYER MOBILE VIEW -->
@@ -479,6 +518,13 @@
           </div>
           <p id="p-race-feedback" class="feedback-text" aria-live="polite"></p>
         </section>
+
+        <!-- Player: Lucky Draw -->
+        <section id="player-lucky" class="surface-card center-card" hidden>
+          <div id="p-lucky-icon" style="font-size: 3rem; margin-block-end: 0.5rem;">🎁</div>
+          <h2 id="p-lucky-title">กำลังลุ้น Lucky Draw!</h2>
+          <p id="p-lucky-desc" class="muted">จับตาดูหน้าจอใหญ่ให้ดี... อาจเป็นชื่อคุณก็ได้! ✨</p>
+        </section>
       </div>
     </section>
   </main>
@@ -546,6 +592,94 @@
         </div>
       </form>
       <p id="custom-dialog-feedback" class="feedback-text" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog for Fairness Notice & Game Rules -->
+  <dialog id="rules-dialog" class="rules-dialog" closedby="any" aria-labelledby="rules-dialog-title">
+    <div class="dialog-header">
+      <h1 id="rules-dialog-title">📜 กติกาการเล่นทุกเกม</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-utility btn-sm" aria-label="ปิดหน้าต่าง">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-body rules-body">
+      <div class="rules-list">
+        <article class="rule-item">
+          <h3>🎱 1. i24 Bingo (4×4)</h3>
+          <p>ระบบสุ่มจัดเรียงคำลงตาราง 4×4 (16 ช่อง) ให้ผู้เล่นแต่ละคนแยกกันอย่างอิสระด้วย Fisher–Yates Shuffle และสุ่มหยิบคำจากกองกลางแบบไม่ซ้ำ ผู้เล่นต้องกดเครื่องหมายให้ตรงกับคำที่ออกจริง และจะชนะเมื่อเรียงครบ 4 ช่องในแนวตั้ง แนวนอน หรือแนวทแยงมุม (ตรวจสอบสิทธิ์จากข้อมูลจริงบนเซิร์ฟเวอร์เท่านั้น)</p>
+        </article>
+        <article class="rule-item">
+          <h3>⚡ 2. ทายคำกวนๆ (Quiz 10 ข้อ)</h3>
+          <p>เล่นทั้งหมด 10 ข้อ จับเวลาข้อละ 10 วินาที ระบบปิดการแสดงเฉลยบนหน้าจอมือถือระหว่างตอบเพื่อป้องกันการลอกคำตอบ คิดคะแนนจากความถูกต้องรวมกับโบนัสความเร็วตามเวลาที่เหลือ และสรุปอันดับรวมเมื่อจบครบทั้ง 10 ข้อ</p>
+        </article>
+        <article class="rule-item">
+          <h3>⚖️ 3. เสียงข้างมาก (Majority Rules)</h3>
+          <p>ผู้เล่นทุกคนเลือกฝั่ง A หรือ B ตามโจทย์ที่กำหนดภายในเวลาที่ Host เปิดโหวต ฝั่งที่ได้รับคะแนนเสียงจริงจากผู้เล่นออนไลน์มากกว่าจะเป็นฝ่ายชนะและได้รับคะแนนในรอบนั้น</p>
+        </article>
+        <article class="rule-item">
+          <h3>💣 4. ระเบิดเวลา Prod Bug</h3>
+          <p>ระบบสุ่มผู้ถือระเบิดเริ่มต้นและสุ่มระยะเวลาระเบิดแบบปิดลับ ผู้ที่ถือระเบิดอยู่ต้องกดส่งต่อให้ผู้เล่นอื่นแบบสุ่มทันที เมื่อเวลาหมดลง ผู้เล่นที่ถือระเบิดค้างอยู่ในมือจะเป็นผู้แพ้ในรอบนั้น</p>
+        </article>
+        <article class="rule-item">
+          <h3>🐎 5. วิ่งแข่งสัตว์ (Animal Race)</h3>
+          <p>ตัดสินจากความเร็วในการกดปุ่มจริง (Tap) และจังหวะการใช้ไอเทม (โด๊ปกาแฟ / กันซีนตัวนำ) แบบเรียลไทม์บนเซิร์ฟเวอร์ ผู้เล่นทุกคนมีค่าความเร็วเริ่มต้นและสิทธิ์ไอเทมเท่ากัน 100%</p>
+        </article>
+        <article class="rule-item">
+          <h3>🎁 6. Lucky Draw (สุ่มผู้โชคดี)</h3>
+          <p>สุ่มเลือก 1 รายชื่อจากผู้มีสิทธิ์ทั้งหมดในห้องด้วยความน่าจะเป็นเท่ากันทุกชื่อ (1 ต่อจำนวนผู้มีสิทธิ์) หากเปิดเงื่อนไข "ไม่สุ่มซ้ำคนที่ได้แล้ว" ระบบจะคัดรายชื่อผู้ที่เคยได้รับรางวัลออกจากการสุ่มรอบถัดไปโดยอัตโนมัติ และซ่อนผลไว้ที่เซิร์ฟเวอร์ตลอดช่วงนับถอยหลัง 13 วินาทีก่อนเปิดเผยพร้อมกัน</p>
+        </article>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Transparency Infographic Dialog -->
+  <dialog id="fair-dialog" class="fair-dialog" closedby="any" aria-labelledby="fair-dialog-title">
+    <form method="dialog" class="fair-close">
+      <button type="submit" aria-label="ปิดหน้าต่าง">✕</button>
+    </form>
+
+    <header class="fair-hero">
+      <div class="fair-orb" aria-hidden="true">
+        <div class="fair-orb-inner">
+          <span class="fair-orb-num">100<small>%</small></span>
+          <span class="fair-orb-sub">FAIR RANDOM</span>
+        </div>
+      </div>
+      <h1 id="fair-dialog-title">ประกาศความโปร่งใส</h1>
+      <p>ผลลัพธ์ทุกรายการประมวลผลจากเซิร์ฟเวอร์กลางโดยอัตโนมัติ โปร่งใส 100% ปราศจากการล็อคผลหรือแทรกแซงจากทุกฝ่าย</p>
+    </header>
+
+    <div class="fair-grid">
+      <div class="fair-tile" style="--tone: #6366F1; --i: 0">
+        <span class="fair-icon">🎲</span>
+        <div>
+          <strong>ประมวลผลกลาง 100%</strong>
+          <p>คำนวณบนเซิร์ฟเวอร์ ไม่ใช่เครื่องผู้จัดหรือผู้เล่น</p>
+        </div>
+      </div>
+      <div class="fair-tile" style="--tone: #10B981; --i: 1">
+        <span class="fair-icon">⚖️</span>
+        <div>
+          <strong>ความน่าจะเป็นเท่ากัน</strong>
+          <p>ทุกรายชื่อมีโอกาส 1 ใน N เท่าเทียมกันหมด</p>
+        </div>
+      </div>
+      <div class="fair-tile" style="--tone: #F43F5E; --i: 2">
+        <span class="fair-icon">🔒</span>
+        <div>
+          <strong>ไร้ระบบล็อคผล</strong>
+          <p>ไม่มีปุ่มระบุชื่อล่วงหน้า ผู้จัดกดได้เพียงเริ่มสุ่ม</p>
+        </div>
+      </div>
+      <div class="fair-tile" style="--tone: #F59E0B; --i: 3">
+        <span class="fair-icon">🙈</span>
+        <div>
+          <strong>เปิดผลพร้อมกันทุกจอ</strong>
+          <p>ซ่อนผลเป็นความลับตลอดช่วงเวลานับถอยหลัง</p>
+        </div>
+      </div>
     </div>
   </dialog>
 

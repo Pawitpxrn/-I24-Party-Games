@@ -13,7 +13,8 @@
     quiz: '⚡ ทายคำกวนๆ',
     vote: '⚖️ เสียงข้างมาก',
     bomb: '💣 ระเบิด Prod Bug',
-    race: '🏁 วิ่งแข่งสัตว์'
+    race: '🏁 วิ่งแข่งสัตว์',
+    lucky: '🎁 Lucky Draw'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -113,6 +114,145 @@
     }
   }
 
+  let activeLuckyDrawId = null;
+  let lastLuckyConfettiId = null;
+  let luckyTumblerCleanup = null;
+
+  function stopLuckyTumbler() {
+    if (luckyTumblerCleanup) {
+      luckyTumblerCleanup();
+      luckyTumblerCleanup = null;
+    }
+    window.__luckySpinning = false;
+  }
+
+  function ensureLuckyTumbler(lucky) {
+    if (!lucky || !lucky.isDrawing || !lucky.drawId) return;
+    if (activeLuckyDrawId === lucky.drawId && window.__luckySpinning) return;
+
+    stopLuckyTumbler();
+    activeLuckyDrawId = lucky.drawId;
+    window.__luckySpinning = true;
+
+    const prizeText = lucky.prize || '🎁 ของรางวัลพิเศษ';
+    const revealAt = lucky.revealAt || Date.now() + 13000;
+
+    if (role === 'host') {
+      const stage = $('host-lucky-stage');
+      stage.classList.remove('is-winner');
+      stage.classList.add('is-tumbling');
+      $('host-lucky-avatar').textContent = '🎁';
+      $('host-lucky-name').textContent = 'กำลังลุ้นผู้โชคดี... ✨';
+      $('host-lucky-draw-btn').disabled = true;
+    } else if (role === 'player') {
+      $('player-lucky').classList.remove('is-me-winner');
+      $('p-lucky-icon').textContent = '🎁';
+      $('p-lucky-title').textContent = `กำลังสุ่ม: ${prizeText}`;
+    }
+
+    const tumbler = document.createElement('div');
+    tumbler.className = 'lucky-fullscreen-tumbler';
+    document.body.appendChild(tumbler);
+
+    const boxW = window.innerWidth;
+    const boxH = window.innerHeight;
+    const size = 48;
+    const radius = size / 2;
+
+    const items = Array.from({ length: 20 }, (_, i) => {
+      const el = document.createElement('span');
+      el.className = 'lucky-tumbler-item';
+      el.textContent = '🎁';
+      tumbler.appendChild(el);
+      return {
+        el,
+        x: radius + ((i % 5) * Math.max(100, boxW - size)) / 4,
+        y: radius + (Math.floor(i / 5) * Math.max(100, boxH - size)) / 3,
+        vx: (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 5),
+        vy: (Math.random() > 0.5 ? 1 : -1) * (4.5 + Math.random() * 4.5),
+        angle: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 14
+      };
+    });
+
+    let animId = null;
+    function stepPhysics() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = 0; i < items.length; i += 1) {
+        const a = items[i];
+        a.x += a.vx;
+        a.y += a.vy;
+        a.angle += a.vrot;
+
+        if (a.x < radius) { a.x = radius; a.vx = Math.abs(a.vx); }
+        if (a.x > w - radius) { a.x = w - radius; a.vx = -Math.abs(a.vx); }
+        if (a.y < radius) { a.y = radius; a.vy = Math.abs(a.vy); }
+        if (a.y > h - radius) { a.y = h - radius; a.vy = -Math.abs(a.vy); }
+
+        for (let j = i + 1; j < items.length; j += 1) {
+          const b = items[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0 && dist < size) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (size - dist) * 0.5;
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+            const dvx = a.vx - b.vx;
+            const dvy = a.vy - b.vy;
+            const dot = dvx * nx + dvy * ny;
+            if (dot > 0) {
+              a.vx -= dot * nx;
+              a.vy -= dot * ny;
+              b.vx += dot * nx;
+              b.vy += dot * ny;
+            }
+          }
+        }
+        a.el.style.transform = `translate(${a.x - radius}px, ${a.y - radius}px) rotate(${a.angle}deg)`;
+      }
+      if (window.__luckySpinning) {
+        animId = requestAnimationFrame(stepPhysics);
+      }
+    }
+    animId = requestAnimationFrame(stepPhysics);
+
+    const updateCountdown = () => {
+      const remSec = Math.max(0, Math.ceil((revealAt - Date.now()) / 1000));
+      if (role === 'host') {
+        $('host-lucky-prize-label').textContent = `🎰 กำลังสุ่มรางวัล: ${prizeText} (เหลือ ${remSec}s!)`;
+      } else if (role === 'player') {
+        $('p-lucky-desc').textContent = `ลุ้นพร้อมกัน... เหลือ ${remSec} วินาที! ✨`;
+      }
+      return remSec;
+    };
+    updateCountdown();
+
+    const spinTimer = setInterval(() => {
+      if (Date.now() >= revealAt) {
+        stopLuckyTumbler();
+        render();
+      } else {
+        updateCountdown();
+      }
+    }, 100);
+
+    luckyTumblerCleanup = () => {
+      clearInterval(spinTimer);
+      if (animId) cancelAnimationFrame(animId);
+      tumbler.remove();
+      if (role === 'host') {
+        $('host-lucky-stage').classList.remove('is-tumbling');
+        $('host-lucky-draw-btn').disabled = false;
+      }
+    };
+  }
+
   function renderHost() {
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.hostStep === hostStep);
@@ -137,6 +277,7 @@
     $('host-vote').hidden = hostStep !== 'play' || mode !== 'vote';
     $('host-bomb').hidden = hostStep !== 'play' || mode !== 'bomb';
     $('host-race').hidden = hostStep !== 'play' || mode !== 'race';
+    $('host-lucky').hidden = hostStep !== 'play' || mode !== 'lucky';
 
     const selectedLabel = GAME_LABELS[selectedGameMode] || 'เกมปาร์ตี้';
     $('host-selected-game-badge').textContent = `เกมที่เลือก: ${selectedLabel}`;
@@ -429,6 +570,48 @@
         feedUl.appendChild(li);
       }
     }
+
+    // Lucky Draw host
+    const lucky = serverState.lucky;
+    if (lucky) {
+      const wonIds = new Set(lucky.winners.map((w) => w.id));
+      const exclude = $('host-lucky-exclude').checked;
+      const eligibleCount = exclude
+        ? serverState.players.filter((p) => !wonIds.has(p.id)).length
+        : serverState.players.length;
+      $('host-lucky-pool-badge').textContent = `ผู้มีสิทธิ์ ${eligibleCount} คน`;
+
+      if (mode === 'lucky' && lucky.isDrawing) {
+        ensureLuckyTumbler(lucky);
+      } else {
+        if (window.__luckySpinning) stopLuckyTumbler();
+        const stage = $('host-lucky-stage');
+        stage.classList.remove('is-tumbling');
+        if (lucky.currentWinner) {
+          stage.classList.add('is-winner');
+          $('host-lucky-prize-label').textContent = `🎉 ผู้โชคดี: ${lucky.currentWinner.prize}`;
+          $('host-lucky-avatar').textContent = lucky.currentWinner.avatar;
+          $('host-lucky-name').textContent = lucky.currentWinner.name;
+          if (lucky.drawId && lucky.drawId !== lastLuckyConfettiId) {
+            lastLuckyConfettiId = lucky.drawId;
+            launchConfetti();
+          }
+        } else {
+          stage.classList.remove('is-winner');
+          $('host-lucky-prize-label').textContent = 'READY TO DRAW';
+          $('host-lucky-avatar').textContent = '🎁';
+          $('host-lucky-name').textContent = 'กดปุ่ม "สุ่มผู้โชคดี!" ด้านล่างได้เลย';
+        }
+      }
+
+      const wUl = $('host-lucky-winners');
+      wUl.innerHTML = '';
+      [...lucky.winners].reverse().forEach((w) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>${w.avatar} ${w.name}</span><span class="muted">${w.prize}</span>`;
+        wUl.appendChild(li);
+      });
+    }
   }
 
   const LOBBY_WAITING_INFO = {
@@ -451,6 +634,10 @@
     race: {
       title: 'กำลังรอเริ่ม 🏁 วิ่งแข่งสัตว์... ⏳',
       desc: 'วอร์มนิ้วรอเลย! กดรัวเพื่อวิ่ง โด๊ปกาแฟ และกดกันซีนเพื่อนเข้าเส้นชัย!'
+    },
+    lucky: {
+      title: 'กำลังรอสุ่ม 🎁 Lucky Draw... ⏳',
+      desc: 'เตรียมลุ้นชื่อของคุณบนหน้าจอใหญ่ได้เลย! ✨'
     }
   };
 
@@ -474,7 +661,8 @@
       quiz: 'ทายคำกวนๆ',
       vote: 'เสียงข้างมาก',
       bomb: 'ระเบิดเวลา',
-      race: 'วิ่งแข่งสัตว์'
+      race: 'วิ่งแข่งสัตว์',
+      lucky: 'Lucky Draw'
     };
     $('p-mode-badge').textContent = modeLabels[mode] || mode;
 
@@ -489,6 +677,7 @@
     $('player-vote').hidden = mode !== 'vote';
     $('player-bomb').hidden = mode !== 'bomb';
     $('player-race').hidden = mode !== 'race';
+    $('player-lucky').hidden = mode !== 'lucky';
     $('view-player').classList.toggle('is-wide-race', mode === 'race');
 
     // Player Bingo
@@ -798,16 +987,50 @@
         $('p-race-state-text').textContent = 'กดปุ่มวิ่งรัวๆ! ครบ 8 ทีใช้กาแฟ Turbo ได้!';
       }
     }
+
+    // Player Lucky Draw
+    if (mode === 'lucky' && serverState && serverState.lucky) {
+      const lucky = serverState.lucky;
+      const card = $('player-lucky');
+      if (lucky.isDrawing) {
+        card.classList.remove('is-me-winner');
+        ensureLuckyTumbler(lucky);
+        return;
+      }
+      if (window.__luckySpinning) stopLuckyTumbler();
+      const isMe = lucky.currentWinner && lucky.currentWinner.id === playerState.id;
+      card.classList.toggle('is-me-winner', Boolean(isMe));
+      if (isMe) {
+        $('p-lucky-icon').textContent = '🎉';
+        $('p-lucky-title').textContent = `ยินดีด้วย ${playerState.name}!`;
+        $('p-lucky-desc').textContent = `คุณเป็นผู้โชคดีได้รับ ${lucky.currentWinner.prize}!`;
+        if (lucky.drawId && lucky.drawId !== lastLuckyConfettiId) {
+          lastLuckyConfettiId = lucky.drawId;
+          launchConfetti();
+        }
+      } else if (lucky.currentWinner) {
+        $('p-lucky-icon').textContent = '🎁';
+        $('p-lucky-title').textContent = `ผู้โชคดี: ${lucky.currentWinner.avatar} ${lucky.currentWinner.name}`;
+        $('p-lucky-desc').textContent = `ได้รับ ${lucky.currentWinner.prize} — รอลุ้นรอบต่อไปนะ!`;
+      } else {
+        $('p-lucky-icon').textContent = '🎁';
+        $('p-lucky-title').textContent = 'กำลังลุ้น Lucky Draw!';
+        $('p-lucky-desc').textContent = 'จับตาดูหน้าจอใหญ่ให้ดี... อาจเป็นชื่อคุณก็ได้! ✨';
+      }
+    } else if (window.__luckySpinning) {
+      stopLuckyTumbler();
+    }
   }
 
   function render() {
     $('view-landing').hidden = Boolean(role);
     $('view-host').hidden = role !== 'host';
     $('view-player').hidden = role !== 'player';
-    $('switch-role-btn').hidden = role !== 'host';
+    $('host-topbar-tabs').hidden = role !== 'host';
+    $('host-topbar-actions').hidden = role !== 'host';
 
     if (role === 'host') {
-      $('role-subtitle').textContent = 'โหมด Host (หน้าจอหลัก)';
+      $('role-subtitle').textContent = 'โหมด Host • ROOM #I24-PARTY';
       renderHost();
     } else if (role === 'player') {
       $('role-subtitle').textContent = 'โหมดผู้เล่น (มือถือ)';
@@ -873,9 +1096,6 @@
   // Event Listeners
   $('choose-host-btn').addEventListener('click', () => setRole('host'));
   $('choose-player-btn').addEventListener('click', () => setRole('player'));
-  $('switch-role-btn').addEventListener('click', () => {
-    setRole(role === 'host' ? 'player' : 'host');
-  });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -911,6 +1131,31 @@
   $('start-vote-from-lobby').addEventListener('click', () => selectGameForQr('vote'));
   $('start-bomb-from-lobby').addEventListener('click', () => selectGameForQr('bomb'));
   $('start-race-from-lobby').addEventListener('click', () => selectGameForQr('race'));
+  $('start-lucky-from-lobby').addEventListener('click', () => selectGameForQr('lucky'));
+
+  $('host-lucky-exclude').addEventListener('change', renderHost);
+
+  $('host-lucky-draw-btn').addEventListener('click', async () => {
+    const btn = $('host-lucky-draw-btn');
+    const prize = $('host-lucky-prize').value.trim() || '🎁 ของรางวัลพิเศษ';
+    const excludeWinners = $('host-lucky-exclude').checked;
+    try {
+      btn.disabled = true;
+      const data = await apiPost('/api/host/lucky/draw', { prize, excludeWinners });
+      if (data.state) {
+        serverState = data.state;
+        renderHost();
+      }
+    } catch (err) {
+      stopLuckyTumbler();
+      btn.disabled = false;
+      alert(err.message);
+    }
+  });
+
+  $('host-lucky-reset-btn').addEventListener('click', () =>
+    apiPost('/api/host/lucky/reset').catch((err) => alert(err.message))
+  );
 
   $('host-launch-selected-btn').addEventListener('click', () => {
     hostStep = 'play';
@@ -1050,6 +1295,14 @@
     }
     syncCustomDialogPanels();
     customDialog.showModal();
+  });
+
+  $('open-rules-dialog-btn').addEventListener('click', () => {
+    $('rules-dialog').showModal();
+  });
+
+  $('open-fair-dialog-btn').addEventListener('click', () => {
+    $('fair-dialog').showModal();
   });
 
   $('add-bingo-word-form').addEventListener('submit', async (e) => {
