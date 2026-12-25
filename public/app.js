@@ -309,7 +309,10 @@
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'player-chip-name';
-        nameSpan.textContent = p.name;
+        const regBox = serverState.selectedGame === 'gift' && serverState.gift && Array.isArray(serverState.gift.registeredBoxes)
+          ? serverState.gift.registeredBoxes.find((b) => b.playerId === p.id)
+          : null;
+        nameSpan.textContent = regBox ? `${p.name} (#${regBox.boxNumber})` : p.name;
 
         li.append(avatarSpan, nameSpan);
         playersUl.appendChild(li);
@@ -766,6 +769,26 @@
       const info = LOBBY_WAITING_INFO[serverState.selectedGame] || LOBBY_WAITING_INFO.bingo;
       $('p-lobby-title').textContent = info.title;
       $('p-lobby-desc').textContent = info.desc;
+      const lobbyGiftForm = $('p-lobby-gift-form');
+      if (lobbyGiftForm) {
+        const showGiftForm = serverState.selectedGame === 'gift';
+        lobbyGiftForm.hidden = !showGiftForm;
+        if (showGiftForm && serverState.gift) {
+          const myBox = (serverState.gift.registeredBoxes || []).find((b) => b.playerId === playerState.id);
+          const locked = Boolean(serverState.gift.isDrawing || serverState.gift.history.length > 0);
+          const lobbyGiftInput = $('p-lobby-gift-input');
+          const lobbyGiftBtn = $('p-lobby-gift-btn');
+          lobbyGiftInput.disabled = locked;
+          lobbyGiftBtn.disabled = locked;
+          if (myBox && document.activeElement !== lobbyGiftInput) {
+            lobbyGiftInput.value = String(myBox.boxNumber);
+          }
+          lobbyGiftBtn.textContent = myBox ? 'อัปเดตเลข' : 'ยืนยันเลข';
+          if (myBox && !$('p-lobby-gift-feedback').textContent) {
+            $('p-lobby-gift-feedback').textContent = `✅ กล่องของคุณคือเบอร์ ${myBox.boxNumber}`;
+          }
+        }
+      }
     }
     $('player-bingo').hidden = mode !== 'bingo';
     $('player-quiz').hidden = mode !== 'quiz';
@@ -1355,6 +1378,17 @@
       $('p-gift-feedback').textContent = `✅ ลงทะเบียนกล่องเบอร์ ${boxNumber} เรียบร้อย!`;
     } catch (err) {
       $('p-gift-feedback').textContent = err.message;
+    }
+  });
+
+  $('p-lobby-gift-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boxNumber = Number($('p-lobby-gift-input').value);
+    try {
+      await apiPost('/api/player/gift/register', { playerId: playerState.id, boxNumber });
+      $('p-lobby-gift-feedback').textContent = `✅ ลงทะเบียนกล่องเบอร์ ${boxNumber} เรียบร้อย!`;
+    } catch (err) {
+      $('p-lobby-gift-feedback').textContent = err.message;
     }
   });
 

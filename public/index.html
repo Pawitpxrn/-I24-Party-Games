@@ -488,6 +488,14 @@
         <section id="player-lobby" class="surface-card center-card" hidden>
           <h2 id="p-lobby-title">กำลังรอ Host เริ่มเกม... ⏳</h2>
           <p id="p-lobby-desc" class="muted">เตรียมนิ้วให้พร้อม ดูหน้าจอใหญ่เพื่อรอเริ่มเกมได้เลย</p>
+          <form id="p-lobby-gift-form" class="stack-form" hidden style="margin-block-start: 1rem; text-align: start;">
+            <label for="p-lobby-gift-input">🏷️ ใส่เลขสติ๊กเกอร์บนกล่องของขวัญของคุณ</label>
+            <div class="inline-form">
+              <input id="p-lobby-gift-input" type="number" min="1" max="999" inputmode="numeric" placeholder="เช่น 12" required>
+              <button type="submit" class="btn btn-primary" id="p-lobby-gift-btn">ยืนยันเลข</button>
+            </div>
+            <p id="p-lobby-gift-feedback" class="feedback-text" aria-live="polite"></p>
+          </form>
         </section>
 
         <!-- Player: Bingo -->
