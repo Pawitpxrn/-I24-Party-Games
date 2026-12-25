@@ -88,7 +88,11 @@ const state = {
     drawnWords: [],
     currentWord: null,
     winners: [], // { playerId, name, avatar, time }
-    maxWinners: 3
+    maxWinners: 3,
+    autoDraw: false,
+    autoIntervalSec: 8,
+    nextDrawAt: 0,
+    autoTimerHandle: null
   },
   quiz: {
     questions: DEFAULT_QUIZ_QUESTIONS.map((q) => ({ ...q, choices: [...q.choices] })),
@@ -96,6 +100,10 @@ const state = {
     currentIndex: -1,
     questionStartedAt: 0,
     durationSec: 10,
+    autoMode: true,
+    autoRevealWaitSec: 5,
+    autoNextAt: 0,
+    autoTimerHandle: null,
     answers: new Map() // playerId -> { choiceIndex, answeredAt, points }
   },
   vote: {
@@ -111,7 +119,9 @@ const state = {
     durationSec: 0,
     passLog: [],
     victim: null,
-    timerHandle: null
+    timerHandle: null,
+    minSec: 12,
+    maxSec: 20
   },
   race: {
     phase: 'idle', // 'idle' | 'racing' | 'finished'
@@ -125,11 +135,121 @@ const state = {
     drawId: null,
     prize: null,
     revealAt: 0,
-    timerHandle: null
+    timerHandle: null,
+    drawDurationSec: 13
   }
 };
 
 const sseClients = new Set();
+
+function stopBingoAuto() {
+  if (state.bingo.autoTimerHandle) {
+    clearTimeout(state.bingo.autoTimerHandle);
+    state.bingo.autoTimerHandle = null;
+  }
+  state.bingo.autoDraw = false;
+  state.bingo.nextDrawAt = 0;
+}
+
+function drawNextBingoWord() {
+  if (state.bingo.winners.length >= state.bingo.maxWinners) {
+    return { error: 'ครบผู้ชนะ BINGO 3 คนแล้ว! กดเริ่มรอบใหม่ได้เลย 🎉' };
+  }
+  const drawnSet = new Set(state.bingo.drawnWords);
+  const remaining = state.bingo.words.filter((w) => !drawnSet.has(w));
+  if (remaining.length === 0) {
+    return { error: 'สุ่มครบทุกคำแล้ว! กดเริ่มรอบใหม่ได้เลย' };
+  }
+  const nextWord = remaining[Math.floor(Math.random() * remaining.length)];
+  state.bingo.drawnWords.push(nextWord);
+  state.bingo.currentWord = nextWord;
+  return { word: nextWord };
+}
+
+function scheduleBingoAuto() {
+  if (state.bingo.autoTimerHandle) {
+    clearTimeout(state.bingo.autoTimerHandle);
+    state.bingo.autoTimerHandle = null;
+  }
+  if (!state.bingo.autoDraw || state.mode !== 'bingo') {
+    stopBingoAuto();
+    return;
+  }
+  const drawnSet = new Set(state.bingo.drawnWords);
+  const remainingCount = state.bingo.words.filter((w) => !drawnSet.has(w)).length;
+  if (state.bingo.winners.length >= state.bingo.maxWinners || remainingCount === 0) {
+    stopBingoAuto();
+    return;
+  }
+  const intervalMs = state.bingo.autoIntervalSec * 1000;
+  state.bingo.nextDrawAt = Date.now() + intervalMs;
+  state.bingo.autoTimerHandle = setTimeout(() => {
+    state.bingo.autoTimerHandle = null;
+    if (!state.bingo.autoDraw || state.mode !== 'bingo') {
+      stopBingoAuto();
+      broadcastState();
+      return;
+    }
+    const result = drawNextBingoWord();
+    if (result.error) {
+      stopBingoAuto();
+    } else {
+      scheduleBingoAuto();
+    }
+    broadcastState();
+  }, intervalMs);
+}
+
+function stopQuizAutoTimer() {
+  if (state.quiz.autoTimerHandle) {
+    clearTimeout(state.quiz.autoTimerHandle);
+    state.quiz.autoTimerHandle = null;
+  }
+  state.quiz.autoNextAt = 0;
+}
+
+function scheduleQuizRevealAndNext() {
+  stopQuizAutoTimer();
+  if (!state.quiz.autoMode || state.mode !== 'quiz') return;
+  if (state.quiz.phase === 'question') {
+    const remainingMs = Math.max(0, state.quiz.questionStartedAt + state.quiz.durationSec * 1000 - Date.now());
+    state.quiz.autoNextAt = Date.now() + remainingMs;
+    state.quiz.autoTimerHandle = setTimeout(() => {
+      state.quiz.autoTimerHandle = null;
+      if (state.mode !== 'quiz' || state.quiz.phase !== 'question') return;
+      state.quiz.phase = 'reveal';
+      scheduleQuizRevealAndNext();
+      broadcastState();
+    }, remainingMs + 50);
+  } else if (state.quiz.phase === 'reveal') {
+    const waitMs = state.quiz.autoRevealWaitSec * 1000;
+    state.quiz.autoNextAt = Date.now() + waitMs;
+    state.quiz.autoTimerHandle = setTimeout(() => {
+      state.quiz.autoTimerHandle = null;
+      if (state.mode !== 'quiz' || state.quiz.phase !== 'reveal') return;
+      advanceQuizQuestion(false);
+      broadcastState();
+    }, waitMs);
+  }
+}
+
+function advanceQuizQuestion(restart = false) {
+  stopQuizAutoTimer();
+  if (restart) {
+    state.quiz.currentIndex = 0;
+  } else {
+    state.quiz.currentIndex += 1;
+  }
+  state.quiz.answers.clear();
+
+  if (state.quiz.currentIndex >= state.quiz.questions.length) {
+    state.quiz.phase = 'finished';
+  } else {
+    state.quiz.phase = 'question';
+    state.quiz.questionStartedAt = Date.now();
+    scheduleQuizRevealAndNext();
+  }
+}
 
 function getPublicState() {
   const playersList = Array.from(state.players.values()).map((p) => ({
@@ -186,13 +306,24 @@ function getPublicState() {
     selectedGame: state.selectedGame,
     serverTime: Date.now(),
     players: playersList,
+    settings: {
+      bingoAutoIntervalSec: state.bingo.autoIntervalSec,
+      quizDurationSec: state.quiz.durationSec,
+      quizRevealWaitSec: state.quiz.autoRevealWaitSec,
+      bombMinSec: state.bomb.minSec,
+      bombMaxSec: state.bomb.maxSec,
+      luckyDrawSec: state.lucky.drawDurationSec
+    },
     bingo: {
       totalWords: state.bingo.words.length,
       words: state.bingo.words,
       drawnWords: state.bingo.drawnWords,
       currentWord: state.bingo.currentWord,
       winners: state.bingo.winners,
-      maxWinners: state.bingo.maxWinners
+      maxWinners: state.bingo.maxWinners,
+      autoDraw: state.bingo.autoDraw,
+      autoIntervalSec: state.bingo.autoIntervalSec,
+      nextDrawAt: state.bingo.nextDrawAt
     },
     quiz: {
       totalQuestions: state.quiz.questions.length,
@@ -200,6 +331,8 @@ function getPublicState() {
       currentIndex: state.quiz.currentIndex,
       questionStartedAt: state.quiz.questionStartedAt,
       durationSec: state.quiz.durationSec,
+      autoMode: state.quiz.autoMode,
+      autoNextAt: state.quiz.autoNextAt,
       answeredCount: state.quiz.answers.size,
       choiceCounts,
       currentQuestion,
@@ -303,13 +436,37 @@ function scheduleRaceBroadcast() {
   }, 100);
 }
 
-function sendJson(res, statusCode, data) {
+function sendJson(res, statusCode, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    ...extraHeaders
   });
   res.end(body);
+}
+
+function parseCookies(req) {
+  const out = {};
+  const header = req.headers.cookie;
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = (typeof fwd === 'string' && fwd.split(',')[0].trim())
+    || (typeof req.headers['x-real-ip'] === 'string' && req.headers['x-real-ip'].trim())
+    || req.socket?.remoteAddress
+    || '';
+  return raw.replace(/^::ffff:/, '');
 }
 
 function parseJsonBody(req) {
@@ -415,14 +572,27 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // Player join or reconnect
+    // Player join or reconnect (Anti-cheat: 1 device, 1 IP, 1 player)
     if (req.method === 'POST' && pathname === '/api/join') {
       const body = await parseJsonBody(req);
+      const cookies = parseCookies(req);
+      const cookieDeviceId = typeof cookies.i24_device === 'string' ? cookies.i24_device.trim().slice(0, 64) : '';
+      const bodyDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim().slice(0, 64) : '';
+      const deviceId = cookieDeviceId || bodyDeviceId;
+      const clientIp = getClientIp(req);
+
       const existingId = typeof body.playerId === 'string' ? body.playerId.trim() : '';
       if (existingId && state.players.has(existingId)) {
         const existing = state.players.get(existingId);
         if (typeof body.name === 'string' && body.name.trim()) {
-          existing.name = body.name.trim().slice(0, 24);
+          const nextName = body.name.trim().slice(0, 24);
+          const dupName = Array.from(state.players.values()).some(
+            (p) => p.id !== existingId && p.name.toLowerCase() === nextName.toLowerCase()
+          );
+          if (dupName) {
+            return sendJson(res, 409, { error: 'ชื่อนี้มีคนใช้แล้ว กรุณาใช้ชื่ออื่นนะ' });
+          }
+          existing.name = nextName;
         }
         if (typeof body.avatar === 'string' && body.avatar.trim()) {
           existing.avatar = body.avatar.trim().slice(0, 4);
@@ -435,8 +605,26 @@ const server = http.createServer(async (req, res) => {
       if (!name) {
         return sendJson(res, 400, { error: 'กรุณาใส่ชื่อเล่นก่อนเข้าเกม' });
       }
+
+      for (const p of state.players.values()) {
+        if (deviceId && p.deviceId && (p.deviceId === cookieDeviceId || p.deviceId === bodyDeviceId)) {
+          return sendJson(res, 409, {
+            error: 'เครื่องนี้เข้าร่วมเกมไปแล้ว (กติกา: 1 เครื่อง 1 เน็ต 1 ผู้เล่นเท่านั้น) 🚫'
+          });
+        }
+        if (clientIp && p.ip && p.ip === clientIp) {
+          return sendJson(res, 409, {
+            error: 'เครือข่ายนี้ (IP) เข้าร่วมเกมไปแล้ว (กติกา: 1 เครื่อง 1 เน็ต 1 ผู้เล่นเท่านั้น) 🚫'
+          });
+        }
+        if (p.name.toLowerCase() === name.toLowerCase()) {
+          return sendJson(res, 409, { error: 'ชื่อนี้มีคนใช้แล้ว กรุณาใช้ชื่ออื่นนะ' });
+        }
+      }
+
       const avatar = (typeof body.avatar === 'string' && body.avatar.trim()) || '🧑‍💻';
       const id = crypto.randomUUID();
+      const finalDeviceId = deviceId || crypto.randomUUID();
       const player = {
         id,
         name,
@@ -444,11 +632,18 @@ const server = http.createServer(async (req, res) => {
         score: 0,
         card: generateBingoCard(state.bingo.words),
         marked: new Set(),
-        bingoWon: false
+        bingoWon: false,
+        deviceId: finalDeviceId,
+        ip: clientIp
       };
       state.players.set(id, player);
       broadcastState();
-      return sendJson(res, 200, { player: getPlayerPrivateState(id), state: getPublicState() });
+      return sendJson(
+        res,
+        200,
+        { player: getPlayerPrivateState(id), state: getPublicState() },
+        { 'Set-Cookie': `i24_device=${encodeURIComponent(finalDeviceId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` }
+      );
     }
 
     // Player: toggle Bingo tile
@@ -496,6 +691,9 @@ const server = http.createServer(async (req, res) => {
           avatar: player.avatar,
           time: new Date().toLocaleTimeString('th-TH', { hour12: false })
         });
+        if (state.bingo.winners.length >= state.bingo.maxWinners) {
+          stopBingoAuto();
+        }
         broadcastState();
       }
       return sendJson(res, 200, { ok: true, player: getPlayerPrivateState(player.id) });
@@ -614,7 +812,7 @@ const server = http.createServer(async (req, res) => {
 
       const now = Date.now();
       if (action === 'run') {
-        const step = r.stunUntil > now ? 1 : r.boostUntil > now ? 5 : 2.5;
+        const step = r.stunUntil > now ? 0.3 : r.boostUntil > now ? 1.6 : 0.8;
         r.pos = Math.min(100, r.pos + step);
         r.taps += 1;
       } else if (action === 'boost') {
@@ -701,29 +899,88 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'Invalid mode' });
       }
       state.mode = body.mode;
+      if (state.mode !== 'bingo') stopBingoAuto();
+      if (state.mode !== 'quiz') stopQuizAutoTimer();
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
     }
 
     // Host: Bingo draw next word
     if (req.method === 'POST' && pathname === '/api/host/bingo/draw') {
-      if (state.bingo.winners.length >= state.bingo.maxWinners) {
-        return sendJson(res, 400, { error: 'ครบผู้ชนะ BINGO 3 คนแล้ว! กดเริ่มรอบใหม่ได้เลย 🎉' });
+      const result = drawNextBingoWord();
+      if (result.error) {
+        stopBingoAuto();
+        return sendJson(res, 400, { error: result.error });
       }
-      const drawnSet = new Set(state.bingo.drawnWords);
-      const remaining = state.bingo.words.filter((w) => !drawnSet.has(w));
-      if (remaining.length === 0) {
-        return sendJson(res, 400, { error: 'สุ่มครบทุกคำแล้ว! กดเริ่มรอบใหม่ได้เลย' });
+      if (state.bingo.autoDraw) {
+        scheduleBingoAuto();
       }
-      const nextWord = remaining[Math.floor(Math.random() * remaining.length)];
-      state.bingo.drawnWords.push(nextWord);
-      state.bingo.currentWord = nextWord;
       broadcastState();
-      return sendJson(res, 200, { currentWord: nextWord, state: getPublicState() });
+      return sendJson(res, 200, { currentWord: result.word, state: getPublicState() });
+    }
+
+    // Host: Update customizable game timer settings
+    if (req.method === 'POST' && pathname === '/api/host/settings') {
+      const body = await parseJsonBody(req);
+      const clamp = (v, min, max, fallback) => {
+        const n = Math.round(Number(v));
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      };
+      if (body.bingoAutoIntervalSec !== undefined) {
+        state.bingo.autoIntervalSec = clamp(body.bingoAutoIntervalSec, 3, 60, state.bingo.autoIntervalSec);
+        if (state.bingo.autoDraw) scheduleBingoAuto();
+      }
+      if (body.quizDurationSec !== undefined) {
+        state.quiz.durationSec = clamp(body.quizDurationSec, 5, 60, state.quiz.durationSec);
+      }
+      if (body.quizRevealWaitSec !== undefined) {
+        state.quiz.autoRevealWaitSec = clamp(body.quizRevealWaitSec, 2, 30, state.quiz.autoRevealWaitSec);
+      }
+      if (body.bombMinSec !== undefined) {
+        state.bomb.minSec = clamp(body.bombMinSec, 5, 60, state.bomb.minSec);
+      }
+      if (body.bombMaxSec !== undefined) {
+        state.bomb.maxSec = clamp(body.bombMaxSec, state.bomb.minSec, 90, state.bomb.maxSec);
+      }
+      if (state.bomb.maxSec < state.bomb.minSec) {
+        state.bomb.maxSec = state.bomb.minSec;
+      }
+      if (body.luckyDrawSec !== undefined) {
+        state.lucky.drawDurationSec = clamp(body.luckyDrawSec, 3, 30, state.lucky.drawDurationSec);
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    // Host: Bingo toggle auto-draw
+    if (req.method === 'POST' && pathname === '/api/host/bingo/auto') {
+      const body = await parseJsonBody(req);
+      const allowedIntervals = [5, 8, 10, 12, 15];
+      if (body.intervalSec !== undefined && allowedIntervals.includes(Number(body.intervalSec))) {
+        state.bingo.autoIntervalSec = Number(body.intervalSec);
+      }
+      const enable = Boolean(body.enabled);
+      if (enable) {
+        if (state.bingo.winners.length >= state.bingo.maxWinners) {
+          return sendJson(res, 400, { error: 'ครบผู้ชนะ BINGO 3 คนแล้ว! กดเริ่มรอบใหม่ก่อนนะ' });
+        }
+        state.bingo.autoDraw = true;
+        // Draw immediately if nothing drawn yet so the host sees instant feedback
+        if (state.bingo.drawnWords.length === 0) {
+          drawNextBingoWord();
+        }
+        scheduleBingoAuto();
+      } else {
+        stopBingoAuto();
+      }
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
     }
 
     // Host: Bingo reset round
     if (req.method === 'POST' && pathname === '/api/host/bingo/reset') {
+      stopBingoAuto();
       state.bingo.drawnWords = [];
       state.bingo.currentWord = null;
       state.bingo.winners = [];
@@ -753,18 +1010,19 @@ const server = http.createServer(async (req, res) => {
     // Host: Quiz start / next
     if (req.method === 'POST' && pathname === '/api/host/quiz/next') {
       const body = await parseJsonBody(req);
-      if (body.restart) {
-        state.quiz.currentIndex = 0;
-      } else {
-        state.quiz.currentIndex += 1;
-      }
-      state.quiz.answers.clear();
+      advanceQuizQuestion(Boolean(body.restart));
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
 
-      if (state.quiz.currentIndex >= state.quiz.questions.length) {
-        state.quiz.phase = 'finished';
+    // Host: Quiz toggle auto mode
+    if (req.method === 'POST' && pathname === '/api/host/quiz/auto') {
+      const body = await parseJsonBody(req);
+      state.quiz.autoMode = Boolean(body.enabled);
+      if (state.quiz.autoMode) {
+        scheduleQuizRevealAndNext();
       } else {
-        state.quiz.phase = 'question';
-        state.quiz.questionStartedAt = Date.now();
+        stopQuizAutoTimer();
       }
       broadcastState();
       return sendJson(res, 200, { state: getPublicState() });
@@ -774,6 +1032,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/host/quiz/reveal') {
       if (state.quiz.phase === 'question') {
         state.quiz.phase = 'reveal';
+        scheduleQuizRevealAndNext();
         broadcastState();
       }
       return sendJson(res, 200, { state: getPublicState() });
@@ -781,6 +1040,7 @@ const server = http.createServer(async (req, res) => {
 
     // Host: Quiz clear all questions (to build custom set)
     if (req.method === 'POST' && pathname === '/api/host/quiz/clear') {
+      stopQuizAutoTimer();
       state.quiz.questions = [];
       state.quiz.phase = 'idle';
       state.quiz.currentIndex = -1;
@@ -885,7 +1145,9 @@ const server = http.createServer(async (req, res) => {
         clearTimeout(state.bomb.timerHandle);
       }
       const starter = playersArr[Math.floor(Math.random() * playersArr.length)];
-      const durationSec = 12 + Math.floor(Math.random() * 9); // 12-20s random fuse
+      const minSec = Math.max(5, state.bomb.minSec);
+      const maxSec = Math.max(minSec, state.bomb.maxSec);
+      const durationSec = minSec + Math.floor(Math.random() * (maxSec - minSec + 1));
       state.bomb.phase = 'ticking';
       state.bomb.holderId = starter.id;
       state.bomb.durationSec = durationSec;
@@ -998,7 +1260,7 @@ const server = http.createServer(async (req, res) => {
         clearTimeout(state.lucky.timerHandle);
         state.lucky.timerHandle = null;
       }
-      const drawDurationMs = 13000;
+      const drawDurationMs = state.lucky.drawDurationSec * 1000;
       state.lucky.drawId = Date.now();
       state.lucky.prize = winner.prize;
       state.lucky.revealAt = Date.now() + drawDurationMs;
@@ -1038,6 +1300,8 @@ const server = http.createServer(async (req, res) => {
       state.mode = 'lobby';
       state.selectedGame = 'bingo';
       state.players.clear();
+      stopBingoAuto();
+      stopQuizAutoTimer();
       state.bingo.drawnWords = [];
       state.bingo.currentWord = null;
       state.bingo.winners = [];

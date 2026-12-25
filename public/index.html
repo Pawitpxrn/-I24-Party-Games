@@ -91,7 +91,7 @@
             <button type="button" class="cta-tile xmas-card card-blue" id="start-quiz-from-lobby">
               <span class="xmas-pin pin-green" aria-hidden="true"></span>
               <div class="xmas-card-icon">⚡</div>
-              <strong>ทายคำกวนๆ</strong>
+              <strong>มือไวทายถูก</strong>
               <span class="xmas-card-desc">ตอบไวชิงคะแนน</span>
               <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
             </button>
@@ -161,10 +161,13 @@
           </article>
 
           <article class="surface-card players-card">
+            <div class="selected-game-shout" aria-live="polite">
+              <span class="selected-game-kicker">เกมที่กำลังจะเล่น</span>
+              <div class="selected-game-title" id="host-selected-game-badge">พร้อมเริ่มเกม</div>
+            </div>
             <div class="card-head">
               <div class="card-head-left">
                 <h2>ผู้เล่นที่เข้าร่วมแล้ว</h2>
-                <span class="badge-soft" id="host-selected-game-badge">พร้อมเริ่มเกม</span>
               </div>
             </div>
             <ul id="host-players-list" class="players-grid" aria-live="polite"></ul>
@@ -198,7 +201,14 @@
                 <button type="button" class="btn btn-primary btn-lg btn-full" id="host-bingo-draw-btn">🎲 สุ่มคำถัดไป</button>
               </div>
               <div class="action-utility-group">
-                <span class="group-label">จัดการรอบ:</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="host-bingo-auto-btn">⏱️ สุ่มอัตโนมัติ</button>
+                <select id="host-bingo-interval" aria-label="ช่วงเวลาสุ่มคำอัตโนมัติ" style="padding: 0.35rem 0.5rem; border-radius: 999px; border: 1px solid var(--outline-variant); font-size: 0.82rem;">
+                  <option value="5">ทุก 5 วิ</option>
+                  <option value="8" selected>ทุก 8 วิ</option>
+                  <option value="10">ทุก 10 วิ</option>
+                  <option value="12">ทุก 12 วิ</option>
+                  <option value="15">ทุก 15 วิ</option>
+                </select>
                 <button type="button" class="btn btn-utility btn-sm" id="host-bingo-reset-btn">🔁 เริ่มรอบใหม่ (แจกการ์ดใหม่)</button>
               </div>
             </div>
@@ -217,7 +227,7 @@
         <div class="quiz-host-grid">
           <article class="surface-card quiz-stage">
             <div class="quiz-stage-head">
-              <span class="category-badge" id="host-quiz-category">ทายคำกวนๆ ปั่นๆ</span>
+              <span class="category-badge" id="host-quiz-category">มือไวทายถูก</span>
               <span class="mono-tag" id="host-quiz-progress">ข้อ 0 / 0</span>
               <span class="timer-pill" id="host-quiz-timer">⏱️ 10s</span>
             </div>
@@ -237,6 +247,7 @@
               </div>
               <div class="action-utility-group">
                 <span class="muted" id="host-quiz-answered">ตอบแล้ว: 0 คน</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="host-quiz-auto-btn">🔁 Auto: เปิด</button>
                 <button type="button" class="btn btn-utility btn-sm" id="host-quiz-restart-btn">🔁 กลับไปเริ่มข้อ 1</button>
               </div>
             </div>
@@ -543,8 +554,9 @@
         <label for="custom-game-select">เลือกเกมที่ต้องการตั้งค่า</label>
         <select id="custom-game-select">
           <option value="bingo">🎱 i24 Bingo (เพิ่มคำศัพท์)</option>
-          <option value="quiz">⚡ ทายคำกวนๆ (เพิ่มคำถาม 4 ตัวเลือก)</option>
+          <option value="quiz">⚡ มือไวทายถูก (เพิ่มคำถาม 4 ตัวเลือก)</option>
           <option value="vote">⚖️ เสียงข้างมาก (เพิ่มโจทย์ A vs B)</option>
+          <option value="timers">⏱️ ตั้งค่าเวลาแต่ละเกม</option>
         </select>
       </div>
 
@@ -557,7 +569,7 @@
       </form>
 
       <form id="add-quiz-form" class="stack-form" hidden>
-        <label for="new-quiz-prompt">เพิ่มคำถามทายคำกวนๆ</label>
+        <label for="new-quiz-prompt">เพิ่มคำถามมือไวทายถูก</label>
         <textarea id="new-quiz-prompt" rows="2" maxlength="200" placeholder="พิมพ์คำถามหรืออีโมจิ..." required></textarea>
         <div class="choices-inputs">
           <input type="text" class="new-choice" placeholder="ตัวเลือก A" required>
@@ -591,6 +603,32 @@
           <button type="button" class="btn btn-utility" id="clear-vote-questions-btn">🗑️ ล้างโจทย์เดิมทั้งหมด</button>
         </div>
       </form>
+      <form id="timer-settings-form" class="stack-form" hidden>
+        <label for="set-bingo-interval">🎱 i24 Bingo — สุ่มคำอัตโนมัติทุกกี่วินาที (3–60)</label>
+        <input id="set-bingo-interval" type="number" min="3" max="60" value="8" required>
+
+        <label for="set-quiz-duration">⚡ มือไวทายถูก — เวลาตอบต่อข้อ (5–60 วิ)</label>
+        <input id="set-quiz-duration" type="number" min="5" max="60" value="10" required>
+
+        <label for="set-quiz-reveal">⚡ มือไวทายถูก — รอบนหน้าเฉลยก่อนไปข้อต่อไป (2–30 วิ)</label>
+        <input id="set-quiz-reveal" type="number" min="2" max="30" value="5" required>
+
+        <div class="choices-inputs">
+          <div>
+            <label for="set-bomb-min">💣 ระเบิดต่ำสุด (วิ)</label>
+            <input id="set-bomb-min" type="number" min="5" max="60" value="12" required>
+          </div>
+          <div>
+            <label for="set-bomb-max">💣 ระเบิดสูงสุด (วิ)</label>
+            <input id="set-bomb-max" type="number" min="5" max="90" value="20" required>
+          </div>
+        </div>
+
+        <label for="set-lucky-sec">🎁 Lucky Draw — เวลากล่องของขวัญกลิ้งก่อนเฉลย (3–30 วิ)</label>
+        <input id="set-lucky-sec" type="number" min="3" max="30" value="13" required>
+
+        <button type="submit" class="btn btn-primary">💾 บันทึกการตั้งค่าเวลา</button>
+      </form>
       <p id="custom-dialog-feedback" class="feedback-text" aria-live="polite"></p>
     </div>
   </dialog>
@@ -607,11 +645,15 @@
     <div class="dialog-body rules-body">
       <div class="rules-list">
         <article class="rule-item">
+          <h3>🚫 เงื่อนไขป้องกันการโกง</h3>
+          <p>จำกัดสิทธิ์ <strong>1 เครื่อง · 1 เน็ต (IP) · 1 ผู้เล่น</strong> และห้ามใช้ชื่อซ้ำกันในห้อง หากระบบตรวจพบการเข้าเล่นซ้ำจากเครื่องหรือเครือข่ายเดียวกัน จะไม่อนุญาตให้สร้างชื่อเพิ่มโดยอัตโนมัติ (รีเฟรชหน้าเว็บเพื่อกลับเข้าเล่นด้วยตัวละครเดิมได้ตามปกติ)</p>
+        </article>
+        <article class="rule-item">
           <h3>🎱 1. i24 Bingo (4×4)</h3>
           <p>ระบบสุ่มจัดเรียงคำลงตาราง 4×4 (16 ช่อง) ให้ผู้เล่นแต่ละคนแยกกันอย่างอิสระด้วย Fisher–Yates Shuffle และสุ่มหยิบคำจากกองกลางแบบไม่ซ้ำ ผู้เล่นต้องกดเครื่องหมายให้ตรงกับคำที่ออกจริง และจะชนะเมื่อเรียงครบ 4 ช่องในแนวตั้ง แนวนอน หรือแนวทแยงมุม (รับผู้ชนะสูงสุด 3 คนแรกต่อรอบ ตรวจสอบสิทธิ์จากข้อมูลจริงบนเซิร์ฟเวอร์เท่านั้น)</p>
         </article>
         <article class="rule-item">
-          <h3>⚡ 2. ทายคำกวนๆ (Quiz 10 ข้อ)</h3>
+          <h3>⚡ 2. มือไวทายถูก (10 ข้อ)</h3>
           <p>เล่นทั้งหมด 10 ข้อ จับเวลาข้อละ 10 วินาที ระบบปิดการแสดงเฉลยบนหน้าจอมือถือระหว่างตอบเพื่อป้องกันการลอกคำตอบ คิดคะแนนจากความถูกต้องรวมกับโบนัสความเร็วตามเวลาที่เหลือ และสรุปอันดับรวมเมื่อจบครบทั้ง 10 ข้อ</p>
         </article>
         <article class="rule-item">

@@ -2487,3 +2487,31 @@ dialog::backdrop {
   .fair-tile strong { font-size: clamp(0.98rem, min(1.5vw, 2.8dvh), 1.28rem); }
   .fair-tile p { font-size: clamp(0.8rem, min(1.15vw, 2.2dvh), 1rem); }
 }
+
+/* ===== Selected Game Shout Banner (QR Lobby) ===== */
+.selected-game-shout {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.2rem;
+  padding: clamp(0.75rem, 1.8vw, 1.15rem) 1.25rem;
+  margin-block-end: 0.9rem;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(254, 226, 226, 0.85), rgba(254, 249, 195, 0.78), rgba(220, 252, 231, 0.82));
+  border: 1px solid rgba(220, 38, 38, 0.16);
+}
+
+.selected-game-kicker {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #B91C1C;
+}
+
+.selected-game-title {
+  font-family: 'Mali', sans-serif;
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.18;
+  color: #0F172A;
+}

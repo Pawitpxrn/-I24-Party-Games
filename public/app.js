@@ -10,7 +10,7 @@
 
   const GAME_LABELS = {
     bingo: '🎱 i24 Bingo',
-    quiz: '⚡ ทายคำกวนๆ',
+    quiz: '⚡ มือไวทายถูก',
     vote: '⚖️ เสียงข้างมาก',
     bomb: '💣 ระเบิด Prod Bug',
     race: '🏁 วิ่งแข่งสัตว์',
@@ -280,7 +280,7 @@
     $('host-lucky').hidden = hostStep !== 'play' || mode !== 'lucky';
 
     const selectedLabel = GAME_LABELS[selectedGameMode] || 'เกมปาร์ตี้';
-    $('host-selected-game-badge').textContent = `เกมที่เลือก: ${selectedLabel}`;
+    $('host-selected-game-badge').textContent = selectedLabel;
     $('host-launch-selected-btn').textContent = `🚀 เริ่มเกม ${selectedLabel} เลย!`;
 
     if (!serverState) return;
@@ -332,6 +332,15 @@
     const bingoMaxWinners = bingo.maxWinners || 3;
     const bingoFull = bingo.winners.length >= bingoMaxWinners;
     $('host-bingo-draw-btn').disabled = bingoFull;
+    const bingoAutoBtn = $('host-bingo-auto-btn');
+    const bingoIntervalSel = $('host-bingo-interval');
+    if (bingoIntervalSel && bingo.autoIntervalSec) {
+      bingoIntervalSel.value = String(bingo.autoIntervalSec);
+    }
+    if (bingoAutoBtn) {
+      bingoAutoBtn.disabled = bingoFull && !bingo.autoDraw;
+      bingoAutoBtn.textContent = bingo.autoDraw ? '⏸️ หยุดสุ่มอัตโนมัติ' : '⏱️ สุ่มอัตโนมัติ';
+    }
     if (bingo.winners.length > 0) {
       winnersBox.hidden = false;
       const listText = bingo.winners.map((w, idx) => `#${idx + 1} ${w.avatar} ${w.name} (${w.time})`).join(' • ');
@@ -346,6 +355,10 @@
 
     // Quiz host
     const quiz = serverState.quiz;
+    const quizAutoBtn = $('host-quiz-auto-btn');
+    if (quizAutoBtn) {
+      quizAutoBtn.textContent = quiz.autoMode ? '🔁 Auto: เปิด' : '⏸️ Auto: ปิด';
+    }
     const q = quiz.currentQuestion;
     $('host-quiz-progress').textContent = `ข้อ ${Math.max(0, quiz.currentIndex + 1)} / ${quiz.totalQuestions}`;
     $('host-quiz-answered').textContent = `ตอบแล้ว: ${quiz.answeredCount} / ${serverState.players.length} คน`;
@@ -624,7 +637,7 @@
       desc: 'เตรียมตัวให้พร้อม! เดี๋ยว Host จะสุ่มคำศัพท์ 4×4 ให้คุณแตะติ๊กบนมือถือ'
     },
     quiz: {
-      title: 'กำลังรอเริ่ม ⚡ ทายคำกวนๆ... ⏳',
+      title: 'กำลังรอเริ่ม ⚡ มือไวทายถูก... ⏳',
       desc: 'เตรียมนิ้วให้พร้อม! อ่านโจทย์บนจอใหญ่แล้วกดตอบให้ไวที่สุด!'
     },
     vote: {
@@ -662,7 +675,7 @@
     const modeLabels = {
       lobby: 'Lobby',
       bingo: 'i24 Bingo',
-      quiz: 'ทายคำกวนๆ',
+      quiz: 'มือไวทายถูก',
       vote: 'เสียงข้างมาก',
       bomb: 'ระเบิดเวลา',
       race: 'วิ่งแข่งสัตว์',
@@ -1055,7 +1068,18 @@
   // Countdown timer ticker
   setInterval(() => {
     if (!serverState) return;
-    if (serverState.mode === 'quiz') {
+    if (serverState.mode === 'bingo') {
+      const bingo = serverState.bingo;
+      const bingoAutoBtn = $('host-bingo-auto-btn');
+      if (bingoAutoBtn) {
+        if (bingo.autoDraw && bingo.nextDrawAt) {
+          const rem = Math.max(0, Math.ceil((bingo.nextDrawAt - Date.now()) / 1000));
+          bingoAutoBtn.textContent = `⏸️ หยุดสุ่มอัตโนมัติ (${rem}s)`;
+        } else {
+          bingoAutoBtn.textContent = '⏱️ สุ่มอัตโนมัติ';
+        }
+      }
+    } else if (serverState.mode === 'quiz') {
       const quiz = serverState.quiz;
       let label = '⏱️ --';
       if (quiz.phase === 'question') {
@@ -1063,7 +1087,12 @@
         const rem = Math.max(0, quiz.durationSec - elapsed);
         label = `⏱️ ${rem}s`;
       } else if (quiz.phase === 'reveal') {
-        label = '👀 เฉลย';
+        if (quiz.autoMode && quiz.autoNextAt) {
+          const rem = Math.max(0, Math.ceil((quiz.autoNextAt - Date.now()) / 1000));
+          label = `👀 เฉลย (ไปต่อ ${rem}s)`;
+        } else {
+          label = '👀 เฉลย';
+        }
       }
       $('host-quiz-timer').textContent = label;
       $('p-quiz-timer').textContent = label;
@@ -1222,8 +1251,37 @@
       alert(err.message);
     }
   });
+  $('host-bingo-auto-btn').addEventListener('click', async () => {
+    if (!serverState || !serverState.bingo) return;
+    const enabled = !serverState.bingo.autoDraw;
+    const intervalSec = Number($('host-bingo-interval').value) || 8;
+    try {
+      await apiPost('/api/host/bingo/auto', { enabled, intervalSec });
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  $('host-bingo-interval').addEventListener('change', async () => {
+    if (!serverState || !serverState.bingo) return;
+    const intervalSec = Number($('host-bingo-interval').value) || 8;
+    if (serverState.bingo.autoDraw) {
+      try {
+        await apiPost('/api/host/bingo/auto', { enabled: true, intervalSec });
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+  });
   $('host-bingo-reset-btn').addEventListener('click', () => apiPost('/api/host/bingo/reset'));
 
+  $('host-quiz-auto-btn').addEventListener('click', async () => {
+    if (!serverState || !serverState.quiz) return;
+    try {
+      await apiPost('/api/host/quiz/auto', { enabled: !serverState.quiz.autoMode });
+    } catch (err) {
+      alert(err.message);
+    }
+  });
   $('host-quiz-next-btn').addEventListener('click', () => apiPost('/api/host/quiz/next'));
   $('host-quiz-reveal-btn').addEventListener('click', () => apiPost('/api/host/quiz/reveal'));
   $('host-quiz-restart-btn').addEventListener('click', () => apiPost('/api/host/quiz/next', { restart: true }));
@@ -1252,7 +1310,18 @@
     const name = $('player-name-input').value.trim();
     if (!name) return;
     try {
-      const data = await apiPost('/api/join', { name, avatar: selectedAvatar });
+      const STORAGE_DEVICE_ID = 'i24_device_id';
+      let deviceId = localStorage.getItem(STORAGE_DEVICE_ID);
+      if (!deviceId) {
+        deviceId = (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(STORAGE_DEVICE_ID, deviceId);
+      }
+      const data = await apiPost('/api/join', {
+        name,
+        avatar: selectedAvatar,
+        deviceId,
+        playerId: localStorage.getItem(STORAGE_PLAYER_ID) || undefined
+      });
       localStorage.setItem(STORAGE_PLAYER_ID, data.player.id);
       playerState = data.player;
       serverState = data.state;
@@ -1291,11 +1360,24 @@
     });
   }
 
+  const populateTimerSettings = () => {
+    const s = serverState && serverState.settings;
+    if (!s) return;
+    $('set-bingo-interval').value = String(s.bingoAutoIntervalSec);
+    $('set-quiz-duration').value = String(s.quizDurationSec);
+    $('set-quiz-reveal').value = String(s.quizRevealWaitSec);
+    $('set-bomb-min').value = String(s.bombMinSec);
+    $('set-bomb-max').value = String(s.bombMaxSec);
+    $('set-lucky-sec').value = String(s.luckyDrawSec);
+  };
+
   const syncCustomDialogPanels = () => {
     const val = $('custom-game-select').value;
     $('add-bingo-word-form').hidden = val !== 'bingo';
     $('add-quiz-form').hidden = val !== 'quiz';
     $('add-vote-form').hidden = val !== 'vote';
+    $('timer-settings-form').hidden = val !== 'timers';
+    if (val === 'timers') populateTimerSettings();
     $('custom-dialog-feedback').textContent = '';
   };
 
@@ -1304,9 +1386,31 @@
   $('open-custom-dialog-btn').addEventListener('click', () => {
     if (['bingo', 'quiz', 'vote'].includes(selectedGameMode)) {
       $('custom-game-select').value = selectedGameMode;
+    } else if (['bomb', 'lucky'].includes(selectedGameMode)) {
+      $('custom-game-select').value = 'timers';
     }
     syncCustomDialogPanels();
     customDialog.showModal();
+  });
+
+  $('timer-settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        bingoAutoIntervalSec: Number($('set-bingo-interval').value),
+        quizDurationSec: Number($('set-quiz-duration').value),
+        quizRevealWaitSec: Number($('set-quiz-reveal').value),
+        bombMinSec: Number($('set-bomb-min').value),
+        bombMaxSec: Number($('set-bomb-max').value),
+        luckyDrawSec: Number($('set-lucky-sec').value)
+      };
+      const data = await apiPost('/api/host/settings', payload);
+      if (data.state) serverState = data.state;
+      populateTimerSettings();
+      $('custom-dialog-feedback').textContent = '✅ บันทึกเวลาของทุกเกมเรียบร้อยแล้ว!';
+    } catch (err) {
+      $('custom-dialog-feedback').textContent = err.message;
+    }
   });
 
   $('open-rules-dialog-btn').addEventListener('click', () => {
