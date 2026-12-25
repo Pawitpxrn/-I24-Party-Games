@@ -466,7 +466,25 @@ function getClientIp(req) {
     || (typeof req.headers['x-real-ip'] === 'string' && req.headers['x-real-ip'].trim())
     || req.socket?.remoteAddress
     || '';
-  return raw.replace(/^::ffff:/, '');
+  let ip = raw.replace(/^::ffff:/, '').toLowerCase();
+  if (ip === '::1' || ip === '0:0:0:0:0:0:0:1') return '127.0.0.1';
+  // Group IPv6 addresses by /64 prefix so two browsers using privacy extensions
+  // on the same device/network still match as the same network.
+  if (ip.includes(':')) {
+    const clean = ip.split('%')[0];
+    const parts = clean.split('::');
+    let groups = [];
+    if (parts.length === 2) {
+      const left = parts[0] ? parts[0].split(':') : [];
+      const right = parts[1] ? parts[1].split(':') : [];
+      const missing = Math.max(0, 8 - left.length - right.length);
+      groups = [...left, ...Array(missing).fill('0'), ...right];
+    } else {
+      groups = clean.split(':');
+    }
+    return groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':') + '::/64';
+  }
+  return ip;
 }
 
 function parseJsonBody(req) {
