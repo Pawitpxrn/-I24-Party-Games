@@ -14,7 +14,8 @@
     vote: '⚖️ เสียงข้างมาก',
     bomb: '💣 ระเบิด Prod Bug',
     race: '🏁 วิ่งแข่งสัตว์',
-    lucky: '🎁 Lucky Draw'
+    lucky: '🎁 Lucky Draw',
+    gift: '🎀 จับฉลาก +1'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -116,6 +117,7 @@
 
   let activeLuckyDrawId = null;
   let lastLuckyConfettiId = null;
+  let lastGiftConfettiId = null;
   let luckyTumblerCleanup = null;
 
   function stopLuckyTumbler() {
@@ -278,6 +280,7 @@
     $('host-bomb').hidden = hostStep !== 'play' || mode !== 'bomb';
     $('host-race').hidden = hostStep !== 'play' || mode !== 'race';
     $('host-lucky').hidden = hostStep !== 'play' || mode !== 'lucky';
+    $('host-gift').hidden = hostStep !== 'play' || mode !== 'gift';
 
     const selectedLabel = GAME_LABELS[selectedGameMode] || 'เกมปาร์ตี้';
     $('host-selected-game-badge').textContent = selectedLabel;
@@ -629,6 +632,56 @@
         wUl.appendChild(li);
       });
     }
+
+    // Gift Exchange (+1) host
+    const gift = serverState.gift;
+    if (gift) {
+      $('host-gift-pool-badge').textContent = `เหลือ ${gift.remainingCount} / ${gift.totalGifts} เบอร์`;
+      const giftTotalInput = $('host-gift-total');
+      if (document.activeElement !== giftTotalInput && gift.totalGifts) {
+        giftTotalInput.value = String(gift.totalGifts);
+      }
+      const stage = $('host-gift-stage');
+      const pills = $('host-gift-result-pills');
+      const drawBtn = $('host-gift-draw-btn');
+      drawBtn.disabled = Boolean(gift.isDrawing || gift.remainingCount === 0);
+
+      if (gift.isDrawing) {
+        stage.classList.remove('is-winner');
+        stage.classList.add('is-tumbling');
+        $('host-gift-avatar').textContent = '🎀';
+        $('host-gift-name').textContent = 'กำลังสุ่มผู้จับและหมายเลข... ✨';
+        pills.hidden = true;
+      } else if (gift.currentResult) {
+        const r = gift.currentResult;
+        stage.classList.remove('is-tumbling');
+        stage.classList.add('is-winner');
+        $('host-gift-label').textContent = `🎉 ผลการจับฉลาก (กติกา +1)`;
+        $('host-gift-avatar').textContent = r.playerAvatar;
+        $('host-gift-name').textContent = r.playerName;
+        pills.hidden = false;
+        pills.innerHTML = `<span class="mono-tag" style="font-size: 1.15rem; padding: 0.45rem 0.9rem;">จับได้เบอร์ <strong>${r.drawnNumber}</strong></span><span style="font-size: 1.3rem;">➔</span><span class="badge-lime" style="font-size: 1.25rem; padding: 0.45rem 1rem;">รับของขวัญเบอร์ <strong>${r.targetNumber}</strong></span>`;
+        if (gift.drawId && gift.drawId !== lastGiftConfettiId) {
+          lastGiftConfettiId = gift.drawId;
+          launchConfetti();
+        }
+      } else {
+        stage.classList.remove('is-tumbling', 'is-winner');
+        $('host-gift-label').textContent = 'กติกา: จับได้เลข X → รับของขวัญเบอร์ X+1';
+        $('host-gift-avatar').textContent = '🎀';
+        $('host-gift-name').textContent = 'กดปุ่ม "สุ่มจับฉลากเลย!" เพื่อเริ่มจับ';
+        pills.hidden = true;
+      }
+
+      const gUl = $('host-gift-history');
+      gUl.innerHTML = '';
+      [...gift.history].reverse().forEach((item, idx) => {
+        const num = gift.history.length - idx;
+        const li = document.createElement('li');
+        li.innerHTML = `<span>#${num} ${item.playerAvatar} ${item.playerName}</span><span class="muted">ได้ ${item.drawnNumber} → รับ <strong>${item.targetNumber}</strong></span>`;
+        gUl.appendChild(li);
+      });
+    }
   }
 
   const LOBBY_WAITING_INFO = {
@@ -655,6 +708,10 @@
     lucky: {
       title: 'กำลังรอสุ่ม 🎁 Lucky Draw... ⏳',
       desc: 'เตรียมลุ้นชื่อของคุณบนหน้าจอใหญ่ได้เลย! ✨'
+    },
+    gift: {
+      title: 'กำลังรอเริ่ม 🎀 จับฉลาก +1... ⏳',
+      desc: 'กติกา: จับได้เลขไหน รับของขวัญเบอร์ +1 ไปเลย! (เลขสุดท้ายวนกลับเบอร์ 1)'
     }
   };
 
@@ -679,7 +736,8 @@
       vote: 'เสียงข้างมาก',
       bomb: 'ระเบิดเวลา',
       race: 'วิ่งแข่งสัตว์',
-      lucky: 'Lucky Draw'
+      lucky: 'Lucky Draw',
+      gift: 'จับฉลาก +1'
     };
     $('p-mode-badge').textContent = modeLabels[mode] || mode;
 
@@ -695,6 +753,7 @@
     $('player-bomb').hidden = mode !== 'bomb';
     $('player-race').hidden = mode !== 'race';
     $('player-lucky').hidden = mode !== 'lucky';
+    $('player-gift').hidden = mode !== 'gift';
     $('view-player').classList.toggle('is-wide-race', mode === 'race');
 
     // Player Bingo
@@ -1045,6 +1104,49 @@
     } else if (window.__luckySpinning) {
       stopLuckyTumbler();
     }
+
+    // Player Gift Exchange (+1)
+    if (mode === 'gift' && serverState && serverState.gift) {
+      const gift = serverState.gift;
+      const card = $('player-gift');
+      const myRecord = gift.history.find((h) => h.playerId === playerState.id);
+      const mineEl = $('p-gift-mine');
+      if (myRecord) {
+        mineEl.hidden = false;
+        mineEl.textContent = `ของฉัน: จับได้เบอร์ ${myRecord.drawnNumber} → รับของขวัญเบอร์ ${myRecord.targetNumber}`;
+      } else {
+        mineEl.hidden = true;
+      }
+
+      if (gift.isDrawing) {
+        card.classList.remove('is-me-winner');
+        const rem = Math.max(0, Math.ceil((gift.revealAt - Date.now()) / 1000));
+        $('p-gift-icon').textContent = '🎲';
+        $('p-gift-title').textContent = 'กำลังสุ่มจับฉลาก...';
+        $('p-gift-desc').textContent = `ลุ้นพร้อมกัน! เหลือ ${rem} วินาที ✨`;
+      } else if (gift.currentResult && gift.currentResult.playerId === playerState.id) {
+        const r = gift.currentResult;
+        card.classList.add('is-me-winner');
+        $('p-gift-icon').textContent = '🎉';
+        $('p-gift-title').textContent = `ถึงตาคุณแล้ว ${playerState.name}!`;
+        $('p-gift-desc').textContent = `คุณจับได้เบอร์ ${r.drawnNumber} → ไปรับของขวัญเบอร์ ${r.targetNumber} ได้เลย! 🎁`;
+        if (gift.drawId && gift.drawId !== lastGiftConfettiId) {
+          lastGiftConfettiId = gift.drawId;
+          launchConfetti();
+        }
+      } else if (gift.currentResult) {
+        const r = gift.currentResult;
+        card.classList.remove('is-me-winner');
+        $('p-gift-icon').textContent = '🎀';
+        $('p-gift-title').textContent = `${r.playerAvatar} ${r.playerName} จับได้เบอร์ ${r.drawnNumber}`;
+        $('p-gift-desc').textContent = `→ รับของขวัญเบอร์ ${r.targetNumber}!`;
+      } else {
+        card.classList.remove('is-me-winner');
+        $('p-gift-icon').textContent = '🎀';
+        $('p-gift-title').textContent = 'กำลังรอจับฉลากของขวัญ (+1)!';
+        $('p-gift-desc').textContent = 'จับตาดูหน้าจอใหญ่... จับได้เลขไหน รับเบอร์ +1 เลย!';
+      }
+    }
   }
 
   function render() {
@@ -1105,6 +1207,13 @@
         $('host-bomb-timer').textContent = '💥 บึ้มแล้ว!';
       } else {
         $('host-bomb-timer').textContent = '⏱️ พร้อมปล่อย';
+      }
+    } else if (serverState.mode === 'gift' && serverState.gift && serverState.gift.isDrawing) {
+      const rem = Math.max(0, Math.ceil((serverState.gift.revealAt - Date.now()) / 1000));
+      if (role === 'host') {
+        $('host-gift-label').textContent = `🎲 กำลังสุ่มจับฉลาก... (เหลือ ${rem}s!)`;
+      } else if (role === 'player') {
+        $('p-gift-desc').textContent = `ลุ้นพร้อมกัน! เหลือ ${rem} วินาที ✨`;
       }
     }
   }, 250);
@@ -1173,6 +1282,37 @@
   $('start-bomb-from-lobby').addEventListener('click', () => selectGameForQr('bomb'));
   $('start-race-from-lobby').addEventListener('click', () => selectGameForQr('race'));
   $('start-lucky-from-lobby').addEventListener('click', () => selectGameForQr('lucky'));
+  $('start-gift-from-lobby').addEventListener('click', () => selectGameForQr('gift'));
+
+  $('host-gift-config-btn').addEventListener('click', async () => {
+    const totalGifts = Number($('host-gift-total').value);
+    try {
+      await apiPost('/api/host/gift/config', { totalGifts });
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  $('host-gift-sync-online-btn').addEventListener('click', async () => {
+    try {
+      await apiPost('/api/host/gift/config', { useOnlineCount: true });
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  $('host-gift-draw-btn').addEventListener('click', async () => {
+    try {
+      const data = await apiPost('/api/host/gift/draw');
+      if (data.state) {
+        serverState = data.state;
+        renderHost();
+      }
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  $('host-gift-reset-btn').addEventListener('click', () =>
+    apiPost('/api/host/gift/reset').catch((err) => alert(err.message))
+  );
 
   $('host-lucky-exclude').addEventListener('change', renderHost);
 

@@ -137,8 +137,34 @@ const state = {
     revealAt: 0,
     timerHandle: null,
     drawDurationSec: 13
+  },
+  gift: {
+    totalGifts: 50,
+    remaining: Array.from({ length: 50 }, (_, i) => i + 1),
+    usedPlayerIds: [],
+    currentResult: null, // { playerId, playerName, playerAvatar, drawnNumber, targetNumber, time }
+    history: [],
+    drawId: null,
+    revealAt: 0,
+    drawDurationSec: 5,
+    timerHandle: null
   }
 };
+
+function resetGiftPool(total) {
+  if (state.gift.timerHandle) {
+    clearTimeout(state.gift.timerHandle);
+    state.gift.timerHandle = null;
+  }
+  const n = Math.min(200, Math.max(2, Math.round(Number(total) || state.gift.totalGifts || 50)));
+  state.gift.totalGifts = n;
+  state.gift.remaining = Array.from({ length: n }, (_, i) => i + 1);
+  state.gift.usedPlayerIds = [];
+  state.gift.currentResult = null;
+  state.gift.history = [];
+  state.gift.drawId = null;
+  state.gift.revealAt = 0;
+}
 
 const sseClients = new Set();
 
@@ -380,6 +406,19 @@ function getPublicState() {
         revealAt: state.lucky.revealAt,
         currentWinner: isDrawing ? null : state.lucky.currentWinner,
         winners: isDrawing ? state.lucky.winners.slice(0, -1) : state.lucky.winners
+      };
+    })(),
+    gift: (() => {
+      const isDrawing = Boolean(state.gift.revealAt && Date.now() < state.gift.revealAt);
+      return {
+        totalGifts: state.gift.totalGifts,
+        remainingCount: state.gift.remaining.length,
+        usedPlayerIds: isDrawing ? state.gift.usedPlayerIds.slice(0, -1) : state.gift.usedPlayerIds,
+        isDrawing,
+        drawId: state.gift.drawId,
+        revealAt: state.gift.revealAt,
+        currentResult: isDrawing ? null : state.gift.currentResult,
+        history: isDrawing ? state.gift.history.slice(0, -1) : state.gift.history
       };
     })()
   };
@@ -901,7 +940,7 @@ const server = http.createServer(async (req, res) => {
     // Host: select upcoming game (without starting it yet)
     if (req.method === 'POST' && pathname === '/api/host/select-game') {
       const body = await parseJsonBody(req);
-      if (!['bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky'].includes(body.game)) {
+      if (!['bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky', 'gift'].includes(body.game)) {
         return sendJson(res, 400, { error: 'Invalid game' });
       }
       state.selectedGame = body.game;
@@ -913,7 +952,7 @@ const server = http.createServer(async (req, res) => {
     // Host: change mode
     if (req.method === 'POST' && pathname === '/api/host/mode') {
       const body = await parseJsonBody(req);
-      if (!['lobby', 'bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky'].includes(body.mode)) {
+      if (!['lobby', 'bingo', 'quiz', 'vote', 'bomb', 'race', 'lucky', 'gift'].includes(body.mode)) {
         return sendJson(res, 400, { error: 'Invalid mode' });
       }
       state.mode = body.mode;
@@ -1313,8 +1352,78 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { state: getPublicState() });
     }
 
+    // Host: Gift Exchange (+1) endpoints
+    if (req.method === 'POST' && pathname === '/api/host/gift/config') {
+      const body = await parseJsonBody(req);
+      const total = body.useOnlineCount
+        ? Math.max(2, state.players.size)
+        : Number(body.totalGifts);
+      if (!Number.isFinite(total) || total < 2 || total > 200) {
+        return sendJson(res, 400, { error: 'กรุณาใส่จำนวนของขวัญระหว่าง 2–200 ชิ้น' });
+      }
+      resetGiftPool(total);
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/gift/draw') {
+      if (state.gift.revealAt && Date.now() < state.gift.revealAt) {
+        return sendJson(res, 400, { error: 'กำลังจับฉลากอยู่ รอสักครู่นะ!' });
+      }
+      const allPlayers = Array.from(state.players.values());
+      if (allPlayers.length === 0) {
+        return sendJson(res, 400, { error: 'ยังไม่มีผู้เล่นในห้องเลย! ให้เพื่อนสแกน QR เข้ามาก่อนนะ' });
+      }
+      const usedSet = new Set(state.gift.usedPlayerIds);
+      const eligiblePlayers = allPlayers.filter((p) => !usedSet.has(p.id));
+      if (eligiblePlayers.length === 0) {
+        return sendJson(res, 400, { error: 'ทุกคนในห้องจับฉลากครบแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
+      }
+      if (state.gift.remaining.length === 0) {
+        return sendJson(res, 400, { error: 'หมายเลขของขวัญออกครบหมดแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
+      }
+
+      const pickedPlayer = eligiblePlayers[Math.floor(Math.random() * eligiblePlayers.length)];
+      const randIdx = Math.floor(Math.random() * state.gift.remaining.length);
+      const drawnNumber = state.gift.remaining.splice(randIdx, 1)[0];
+      const targetNumber = (drawnNumber % state.gift.totalGifts) + 1;
+
+      const result = {
+        playerId: pickedPlayer.id,
+        playerName: pickedPlayer.name,
+        playerAvatar: pickedPlayer.avatar,
+        drawnNumber,
+        targetNumber,
+        time: new Date().toLocaleTimeString('th-TH', { hour12: false })
+      };
+
+      if (state.gift.timerHandle) {
+        clearTimeout(state.gift.timerHandle);
+        state.gift.timerHandle = null;
+      }
+      const drawDurationMs = state.gift.drawDurationSec * 1000;
+      state.gift.drawId = Date.now();
+      state.gift.revealAt = Date.now() + drawDurationMs;
+      state.gift.currentResult = result;
+      state.gift.usedPlayerIds.push(pickedPlayer.id);
+      state.gift.history.push(result);
+      state.gift.timerHandle = setTimeout(() => {
+        state.gift.timerHandle = null;
+        broadcastState();
+      }, drawDurationMs + 50);
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/host/gift/reset') {
+      resetGiftPool(state.gift.totalGifts);
+      broadcastState();
+      return sendJson(res, 200, { state: getPublicState() });
+    }
+
     // Host: Reset entire room (clear players, scores, and all game states)
     if (req.method === 'POST' && pathname === '/api/host/reset-scores') {
+      resetGiftPool(state.gift.totalGifts);
       state.mode = 'lobby';
       state.selectedGame = 'bingo';
       state.players.clear();

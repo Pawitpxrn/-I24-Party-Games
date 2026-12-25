@@ -2515,3 +2515,9 @@ dialog::backdrop {
   line-height: 1.18;
   color: #0F172A;
 }
+
+/* ===== Gift Exchange (+1) Card Theme ===== */
+.xmas-card.card-purple {
+  background: linear-gradient(160deg, #F3E8FF 0%, #FCE7F3 100%);
+  transform: rotate(0.8deg);
+}

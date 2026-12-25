@@ -123,6 +123,13 @@
               <span class="xmas-card-desc">สุ่มผู้โชคดีจากในห้อง</span>
               <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
             </button>
+            <button type="button" class="cta-tile xmas-card card-purple" id="start-gift-from-lobby">
+              <span class="xmas-pin pin-red" aria-hidden="true"></span>
+              <div class="xmas-card-icon">🎀</div>
+              <strong>จับฉลาก +1</strong>
+              <span class="xmas-card-desc">จับได้เลขไหน รับเบอร์ +1</span>
+              <span class="xmas-pill-btn">เลือกเกม &amp; สร้าง QR →</span>
+            </button>
           </div>
         </article>
       </section>
@@ -391,6 +398,46 @@
           </article>
         </div>
       </section>
+
+      <!-- Host: Gift Exchange (+1) -->
+      <section id="host-gift" class="host-panel" hidden>
+        <div class="bingo-host-grid">
+          <article class="surface-card">
+            <div class="card-head">
+              <h2>🎀 จับฉลากของขวัญ (+1)</h2>
+              <span class="badge-lime" id="host-gift-pool-badge">เหลือ 50 / 50 เบอร์</span>
+            </div>
+
+            <div class="lucky-controls-row">
+              <input id="host-gift-total" type="number" min="2" max="200" value="50" aria-label="จำนวนของขวัญทั้งหมด" style="max-inline-size: 130px;">
+              <button type="button" class="btn btn-utility btn-sm" id="host-gift-config-btn">ตั้งค่าจำนวน</button>
+              <button type="button" class="btn btn-utility btn-sm" id="host-gift-sync-online-btn">ใช้จำนวนคนออนไลน์</button>
+            </div>
+
+            <div class="lucky-slot-stage" id="host-gift-stage" aria-live="polite">
+              <span class="mono-label" id="host-gift-label">กติกา: จับได้เลข X → รับของขวัญเบอร์ X+1</span>
+              <div class="lucky-slot-avatar" id="host-gift-avatar">🎀</div>
+              <p class="lucky-slot-name" id="host-gift-name">กดปุ่ม "สุ่มจับฉลากเลย!" เพื่อเริ่มจับ</p>
+              <div id="host-gift-result-pills" hidden style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; margin-block-start: 0.65rem;"></div>
+            </div>
+
+            <div class="action-zone">
+              <div class="action-primary-group">
+                <button type="button" class="btn btn-secondary btn-lg btn-full" id="host-gift-draw-btn">🎀 สุ่มจับฉลากเลย!</button>
+              </div>
+              <div class="action-utility-group">
+                <span class="group-label">เลขสุดท้ายวนกลับไปเบอร์ 1 อัตโนมัติ</span>
+                <button type="button" class="btn btn-utility btn-sm" id="host-gift-reset-btn">🔁 ล้างประวัติ / เริ่มใหม่</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="surface-card">
+            <h2>📋 ประวัติการจับฉลาก</h2>
+            <ul id="host-gift-history" class="leaderboard-list"></ul>
+          </article>
+        </div>
+      </section>
     </section>
 
     <!-- PLAYER MOBILE VIEW -->
@@ -536,6 +583,14 @@
           <h2 id="p-lucky-title">กำลังลุ้น Lucky Draw!</h2>
           <p id="p-lucky-desc" class="muted">จับตาดูหน้าจอใหญ่ให้ดี... อาจเป็นชื่อคุณก็ได้! ✨</p>
         </section>
+
+        <!-- Player: Gift Exchange (+1) -->
+        <section id="player-gift" class="surface-card center-card" hidden>
+          <div id="p-gift-icon" style="font-size: 3rem; margin-block-end: 0.5rem;">🎀</div>
+          <h2 id="p-gift-title">กำลังรอจับฉลากของขวัญ (+1)!</h2>
+          <p id="p-gift-desc" class="muted">จับตาดูหน้าจอใหญ่... จับได้เลขไหน รับเบอร์ +1 เลย!</p>
+          <p id="p-gift-mine" class="mono-tag" hidden style="margin-block-start: 0.85rem;"></p>
+        </section>
       </div>
     </section>
   </main>
@@ -671,6 +726,10 @@
         <article class="rule-item">
           <h3>🎁 6. Lucky Draw (สุ่มผู้โชคดี)</h3>
           <p>สุ่มเลือก 1 รายชื่อจากผู้มีสิทธิ์ทั้งหมดในห้องด้วยความน่าจะเป็นเท่ากันทุกชื่อ (1 ต่อจำนวนผู้มีสิทธิ์) หากเปิดเงื่อนไข "ไม่สุ่มซ้ำคนที่ได้แล้ว" ระบบจะคัดรายชื่อผู้ที่เคยได้รับรางวัลออกจากการสุ่มรอบถัดไปโดยอัตโนมัติ และซ่อนผลไว้ที่เซิร์ฟเวอร์ตลอดช่วงนับถอยหลัง 13 วินาทีก่อนเปิดเผยพร้อมกัน</p>
+        </article>
+        <article class="rule-item">
+          <h3>🎀 7. จับฉลากของขวัญ (+1)</h3>
+          <p>สุ่มจับคู่ผู้เล่นที่ยังไม่ได้จับกับหมายเลขของขวัญที่ยังเหลือแบบไม่ซ้ำ (1 ถึง N) เมื่อได้หมายเลข X ระบบจะคำนวณให้รับของขวัญหมายเลข X+1 โดยอัตโนมัติ (หากได้หมายเลขสุดท้ายจะวนกลับไปหมายเลข 1) และซ่อนผลจนครบเวลานับถอยหลัง</p>
         </article>
       </div>
     </div>
