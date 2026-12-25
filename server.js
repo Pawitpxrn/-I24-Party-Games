@@ -141,6 +141,7 @@ const state = {
   gift: {
     totalGifts: 50,
     remaining: Array.from({ length: 50 }, (_, i) => i + 1),
+    playerBoxes: new Map(), // playerId -> boxNumber (integer)
     usedPlayerIds: [],
     currentResult: null, // { playerId, playerName, playerAvatar, drawnNumber, targetNumber, time }
     history: [],
@@ -151,7 +152,7 @@ const state = {
   }
 };
 
-function resetGiftPool(total) {
+function resetGiftPool(total, clearBoxes = false) {
   if (state.gift.timerHandle) {
     clearTimeout(state.gift.timerHandle);
     state.gift.timerHandle = null;
@@ -159,6 +160,9 @@ function resetGiftPool(total) {
   const n = Math.min(200, Math.max(2, Math.round(Number(total) || state.gift.totalGifts || 50)));
   state.gift.totalGifts = n;
   state.gift.remaining = Array.from({ length: n }, (_, i) => i + 1);
+  if (clearBoxes) {
+    state.gift.playerBoxes.clear();
+  }
   state.gift.usedPlayerIds = [];
   state.gift.currentResult = null;
   state.gift.history = [];
@@ -410,15 +414,30 @@ function getPublicState() {
     })(),
     gift: (() => {
       const isDrawing = Boolean(state.gift.revealAt && Date.now() < state.gift.revealAt);
+      const revealedHistory = isDrawing ? state.gift.history.slice(0, -1) : state.gift.history;
+      const registeredBoxes = Array.from(state.gift.playerBoxes.entries())
+        .map(([pid, boxNumber]) => {
+          const p = state.players.get(pid);
+          return p ? { playerId: pid, playerName: p.name, playerAvatar: p.avatar, boxNumber } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.boxNumber - b.boxNumber);
+      const usingRegistered = registeredBoxes.length > 0;
+      const remainingCount = usingRegistered
+        ? Math.max(0, registeredBoxes.length - revealedHistory.length)
+        : state.gift.remaining.length;
       return {
-        totalGifts: state.gift.totalGifts,
-        remainingCount: state.gift.remaining.length,
+        totalGifts: usingRegistered ? registeredBoxes.length : state.gift.totalGifts,
+        remainingCount,
+        usingRegistered,
+        registeredCount: registeredBoxes.length,
+        registeredBoxes,
         usedPlayerIds: isDrawing ? state.gift.usedPlayerIds.slice(0, -1) : state.gift.usedPlayerIds,
         isDrawing,
         drawId: state.gift.drawId,
         revealAt: state.gift.revealAt,
         currentResult: isDrawing ? null : state.gift.currentResult,
-        history: isDrawing ? state.gift.history.slice(0, -1) : state.gift.history
+        history: revealedHistory
       };
     })()
   };
@@ -1352,6 +1371,30 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { state: getPublicState() });
     }
 
+    // Player: register own Gift Exchange sticker number
+    if (req.method === 'POST' && pathname === '/api/player/gift/register') {
+      const body = await parseJsonBody(req);
+      const player = state.players.get(body.playerId);
+      if (!player) {
+        return sendJson(res, 404, { error: 'ไม่พบข้อมูลผู้เล่น' });
+      }
+      if (state.gift.history.length > 0 || (state.gift.revealAt && Date.now() < state.gift.revealAt)) {
+        return sendJson(res, 400, { error: 'เริ่มจับฉลากไปแล้ว ไม่สามารถแก้เลขกล่องได้นะ!' });
+      }
+      const boxNumber = Number(body.boxNumber);
+      if (!Number.isInteger(boxNumber) || boxNumber < 1 || boxNumber > 999) {
+        return sendJson(res, 400, { error: 'กรุณาใส่เลขสติ๊กเกอร์บนกล่อง (ตัวเลข 1–999)' });
+      }
+      for (const [pid, num] of state.gift.playerBoxes.entries()) {
+        if (pid !== player.id && num === boxNumber) {
+          return sendJson(res, 409, { error: `เบอร์กล่อง ${boxNumber} มีคนลงทะเบียนแล้ว กรุณาตรวจสติ๊กเกอร์ของคุณอีกทีนะ!` });
+        }
+      }
+      state.gift.playerBoxes.set(player.id, boxNumber);
+      broadcastState();
+      return sendJson(res, 200, { boxNumber, state: getPublicState() });
+    }
+
     // Host: Gift Exchange (+1) endpoints
     if (req.method === 'POST' && pathname === '/api/host/gift/config') {
       const body = await parseJsonBody(req);
@@ -1379,14 +1422,28 @@ const server = http.createServer(async (req, res) => {
       if (eligiblePlayers.length === 0) {
         return sendJson(res, 400, { error: 'ทุกคนในห้องจับฉลากครบแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
       }
-      if (state.gift.remaining.length === 0) {
-        return sendJson(res, 400, { error: 'หมายเลขของขวัญออกครบหมดแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
+      let drawnNumber;
+      let targetNumber;
+      const registeredAll = Array.from(state.gift.playerBoxes.values()).sort((a, b) => a - b);
+      if (registeredAll.length > 0) {
+        const drawnSet = new Set(state.gift.history.map((h) => h.drawnNumber));
+        const avail = registeredAll.filter((n) => !drawnSet.has(n));
+        if (avail.length === 0) {
+          return sendJson(res, 400, { error: 'หมายเลขกล่องที่ลงทะเบียนออกครบหมดแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
+        }
+        drawnNumber = avail[Math.floor(Math.random() * avail.length)];
+        const idx = registeredAll.indexOf(drawnNumber);
+        targetNumber = registeredAll[(idx + 1) % registeredAll.length];
+      } else {
+        if (state.gift.remaining.length === 0) {
+          return sendJson(res, 400, { error: 'หมายเลขของขวัญออกครบหมดแล้ว! กด "ล้างประวัติ / เริ่มใหม่" ได้เลย' });
+        }
+        const randIdx = Math.floor(Math.random() * state.gift.remaining.length);
+        drawnNumber = state.gift.remaining.splice(randIdx, 1)[0];
+        targetNumber = (drawnNumber % state.gift.totalGifts) + 1;
       }
 
       const pickedPlayer = eligiblePlayers[Math.floor(Math.random() * eligiblePlayers.length)];
-      const randIdx = Math.floor(Math.random() * state.gift.remaining.length);
-      const drawnNumber = state.gift.remaining.splice(randIdx, 1)[0];
-      const targetNumber = (drawnNumber % state.gift.totalGifts) + 1;
 
       const result = {
         playerId: pickedPlayer.id,
@@ -1423,7 +1480,7 @@ const server = http.createServer(async (req, res) => {
 
     // Host: Reset entire room (clear players, scores, and all game states)
     if (req.method === 'POST' && pathname === '/api/host/reset-scores') {
-      resetGiftPool(state.gift.totalGifts);
+      resetGiftPool(state.gift.totalGifts, true);
       state.mode = 'lobby';
       state.selectedGame = 'bingo';
       state.players.clear();

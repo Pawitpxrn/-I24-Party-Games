@@ -433,6 +433,8 @@
           </article>
 
           <article class="surface-card">
+            <h2>🏷️ เลขกล่องที่ลงทะเบียน <span class="badge-soft" id="host-gift-reg-badge">0 / 0</span></h2>
+            <ul id="host-gift-registered" class="history-chips" style="margin-block-end: 1rem;"></ul>
             <h2>📋 ประวัติการจับฉลาก</h2>
             <ul id="host-gift-history" class="leaderboard-list"></ul>
           </article>
@@ -589,6 +591,14 @@
           <div id="p-gift-icon" style="font-size: 3rem; margin-block-end: 0.5rem;">🎀</div>
           <h2 id="p-gift-title">กำลังรอจับฉลากของขวัญ (+1)!</h2>
           <p id="p-gift-desc" class="muted">จับตาดูหน้าจอใหญ่... จับได้เลขไหน รับเบอร์ +1 เลย!</p>
+          <form id="p-gift-register-form" class="stack-form" style="margin-block-start: 1rem; text-align: start;">
+            <label for="p-gift-box-input">🏷️ ใส่เลขสติ๊กเกอร์บนกล่องของขวัญของคุณ</label>
+            <div class="inline-form">
+              <input id="p-gift-box-input" type="number" min="1" max="999" inputmode="numeric" placeholder="เช่น 12" required>
+              <button type="submit" class="btn btn-primary" id="p-gift-register-btn">ยืนยันเลข</button>
+            </div>
+            <p id="p-gift-feedback" class="feedback-text" aria-live="polite"></p>
+          </form>
           <p id="p-gift-mine" class="mono-tag" hidden style="margin-block-start: 0.85rem;"></p>
         </section>
       </div>

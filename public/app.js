@@ -673,6 +673,26 @@
         pills.hidden = true;
       }
 
+      const regBadge = $('host-gift-reg-badge');
+      const regUl = $('host-gift-registered');
+      const regList = gift.registeredBoxes || [];
+      if (regBadge) regBadge.textContent = `${regList.length} / ${serverState.players.length}`;
+      if (regUl) {
+        regUl.innerHTML = '';
+        if (regList.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'muted';
+          li.textContent = 'ยังไม่มีผู้เล่นใส่เลขกล่อง — ให้ทุกคนพิมพ์เลขสติ๊กเกอร์บนมือถือได้เลย';
+          regUl.appendChild(li);
+        } else {
+          regList.forEach((b) => {
+            const li = document.createElement('li');
+            li.textContent = `${b.playerAvatar} ${b.playerName}: เบอร์ ${b.boxNumber}`;
+            regUl.appendChild(li);
+          });
+        }
+      }
+
       const gUl = $('host-gift-history');
       gUl.innerHTML = '';
       [...gift.history].reverse().forEach((item, idx) => {
@@ -1109,6 +1129,19 @@
     if (mode === 'gift' && serverState && serverState.gift) {
       const gift = serverState.gift;
       const card = $('player-gift');
+      const regForm = $('p-gift-register-form');
+      const regInput = $('p-gift-box-input');
+      const regBtn = $('p-gift-register-btn');
+      const myBox = (gift.registeredBoxes || []).find((b) => b.playerId === playerState.id);
+      const locked = gift.isDrawing || gift.history.length > 0;
+      if (regForm) {
+        regInput.disabled = locked;
+        regBtn.disabled = locked;
+        if (myBox && document.activeElement !== regInput) {
+          regInput.value = String(myBox.boxNumber);
+        }
+        regBtn.textContent = myBox ? 'อัปเดตเลข' : 'ยืนยันเลข';
+      }
       const myRecord = gift.history.find((h) => h.playerId === playerState.id);
       const mineEl = $('p-gift-mine');
       if (myRecord) {
@@ -1313,6 +1346,17 @@
   $('host-gift-reset-btn').addEventListener('click', () =>
     apiPost('/api/host/gift/reset').catch((err) => alert(err.message))
   );
+
+  $('p-gift-register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boxNumber = Number($('p-gift-box-input').value);
+    try {
+      await apiPost('/api/player/gift/register', { playerId: playerState.id, boxNumber });
+      $('p-gift-feedback').textContent = `✅ ลงทะเบียนกล่องเบอร์ ${boxNumber} เรียบร้อย!`;
+    } catch (err) {
+      $('p-gift-feedback').textContent = err.message;
+    }
+  });
 
   $('host-lucky-exclude').addEventListener('change', renderHost);
 
